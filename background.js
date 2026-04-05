@@ -1,5 +1,6 @@
 // Flaming Vulpine Whisperer — Background Script
-// Receives audio from content script, calls Whisper API, returns text.
+// Owns mic recording (isolated from page audio context),
+// calls Whisper API, returns text to content script.
 
 // Settings (loaded from storage, updated via onChanged)
 let settings = { endpoint: '', language: '', model: '' };
@@ -16,7 +17,75 @@ browser.storage.onChanged.addListener((changes) => {
     if (changes.model) settings.model = changes.model.newValue || '';
 });
 
-// Browser action click: toggle or open options
+// ── Recording state ─────────────────────────────────────────────────────────
+
+let mediaRecorder = null;
+let audioChunks = [];
+let recordingStream = null;
+let recordingStartTime = null;
+let recordingTabId = null;
+
+async function startRecording(tabId) {
+    if (mediaRecorder && mediaRecorder.state === 'recording') return;
+    recordingTabId = tabId;
+
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+                channelCount: 1,
+                sampleRate: 16000,
+                echoCancellation: true,
+                noiseSuppression: true
+            }
+        });
+
+        recordingStream = stream;
+        audioChunks = [];
+        recordingStartTime = Date.now();
+
+        const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+            ? 'audio/webm;codecs=opus'
+            : 'audio/webm';
+
+        mediaRecorder = new MediaRecorder(stream, { mimeType });
+
+        mediaRecorder.ondataavailable = (e) => {
+            if (e.data.size > 0) audioChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = async () => {
+            stream.getTracks().forEach(t => t.stop());
+            recordingStream = null;
+
+            // Discard recordings shorter than 300ms
+            const duration = Date.now() - recordingStartTime;
+            if (duration < 300) {
+                sendToTab(recordingTabId, { action: 'info', message: 'Too short' });
+                return;
+            }
+
+            const blob = new Blob(audioChunks, { type: mimeType });
+            transcribe(blob, recordingTabId);
+        };
+
+        mediaRecorder.start(100);
+    } catch (err) {
+        console.error('Mic error:', err);
+        const msg = err.name === 'NotAllowedError'
+            ? 'Microphone denied — check extension permissions'
+            : err.message || 'Failed to start recording';
+        sendToTab(tabId, { action: 'error', message: msg });
+    }
+}
+
+function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+    }
+}
+
+// ── Browser action click: toggle or open options ────────────────────────────
+
 browser.browserAction.onClicked.addListener((tab) => {
     if (!settings.endpoint) {
         browser.runtime.openOptionsPage();
@@ -25,17 +94,24 @@ browser.browserAction.onClicked.addListener((tab) => {
     browser.tabs.sendMessage(tab.id, { action: 'toggle-recording' }).catch(() => {});
 });
 
-// Messages from content script
+// ── Messages from content script ────────────────────────────────────────────
+
 browser.runtime.onMessage.addListener((msg, sender) => {
-    if (msg.action === 'transcribe') {
-        transcribe(msg.audio, msg.mimeType, sender.tab.id);
-    } else if (msg.action === 'check-endpoint') {
-        // Content script checks if endpoint is configured before recording
-        return Promise.resolve({ configured: !!settings.endpoint });
+    switch (msg.action) {
+        case 'start-recording':
+            startRecording(sender.tab?.id);
+            break;
+        case 'stop-recording':
+            stopRecording();
+            break;
+        case 'check-endpoint':
+            return Promise.resolve({ configured: !!settings.endpoint });
     }
 });
 
-async function transcribe(base64Audio, mimeType, tabId) {
+// ─�� Transcription ───────────────────────────────────────────────────────────
+
+async function transcribe(blob, tabId) {
     if (!settings.endpoint) {
         sendToTab(tabId, {
             action: 'error',
@@ -46,14 +122,6 @@ async function transcribe(base64Audio, mimeType, tabId) {
     }
 
     try {
-        // Decode base64 back to blob
-        const binary = atob(base64Audio);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) {
-            bytes[i] = binary.charCodeAt(i);
-        }
-        const blob = new Blob([bytes], { type: mimeType });
-
         const formData = new FormData();
         formData.append('file', blob, 'recording.webm');
         formData.append('model', settings.model || 'Systran/faster-whisper-large-v3');

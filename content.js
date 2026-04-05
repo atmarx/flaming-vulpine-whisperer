@@ -1,12 +1,9 @@
 // Flaming Vulpine Whisperer — Content Script
-// Records audio in page context (where mic permissions work),
-// sends to background for Whisper API transcription.
+// Captures keyboard shortcut, handles text insertion and overlay.
+// Recording happens in the background script (isolated from page audio context).
 
 let isHolding = false;
 let focusedElement = null;
-let mediaRecorder = null;
-let audioChunks = [];
-let recordingStartTime = null;
 
 // ── Keyboard: hold Alt+R to record ──────────────────────────────────────────
 
@@ -18,7 +15,8 @@ document.addEventListener('keydown', (e) => {
         if (!isHolding) {
             isHolding = true;
             focusedElement = document.activeElement;
-            startRecording();
+            browser.runtime.sendMessage({ action: 'start-recording' });
+            showOverlay('recording');
         }
     }
 }, true);
@@ -28,7 +26,8 @@ document.addEventListener('keyup', (e) => {
         e.preventDefault();
         e.stopPropagation();
         isHolding = false;
-        stopRecording();
+        browser.runtime.sendMessage({ action: 'stop-recording' });
+        showOverlay('processing');
     }
 }, true);
 
@@ -37,11 +36,15 @@ document.addEventListener('keyup', (e) => {
 browser.runtime.onMessage.addListener((msg) => {
     switch (msg.action) {
         case 'toggle-recording':
-            if (mediaRecorder && mediaRecorder.state === 'recording') {
-                stopRecording();
+            if (isHolding) {
+                isHolding = false;
+                browser.runtime.sendMessage({ action: 'stop-recording' });
+                showOverlay('processing');
             } else {
+                isHolding = true;
                 focusedElement = document.activeElement;
-                startRecording();
+                browser.runtime.sendMessage({ action: 'start-recording' });
+                showOverlay('recording');
             }
             break;
         case 'insert-text':
@@ -58,80 +61,6 @@ browser.runtime.onMessage.addListener((msg) => {
             break;
     }
 });
-
-// ── Recording (runs in page context — mic permissions work here) ────────────
-
-async function startRecording() {
-    if (mediaRecorder && mediaRecorder.state === 'recording') return;
-
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-            audio: {
-                channelCount: 1,
-                sampleRate: 16000,
-                echoCancellation: true,
-                noiseSuppression: true
-            }
-        });
-
-        const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-            ? 'audio/webm;codecs=opus'
-            : 'audio/webm';
-
-        mediaRecorder = new MediaRecorder(stream, { mimeType });
-        audioChunks = [];
-        recordingStartTime = Date.now();
-
-        mediaRecorder.ondataavailable = (e) => {
-            if (e.data.size > 0) audioChunks.push(e.data);
-        };
-
-        mediaRecorder.onstop = async () => {
-            stream.getTracks().forEach(t => t.stop());
-
-            // Discard recordings shorter than 300ms
-            const duration = Date.now() - recordingStartTime;
-            if (duration < 300) {
-                hideOverlay();
-                return;
-            }
-
-            showOverlay('processing');
-
-            const blob = new Blob(audioChunks, { type: mimeType });
-
-            // Convert to base64 for messaging to background
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                const base64 = reader.result.split(',')[1];
-                browser.runtime.sendMessage({
-                    action: 'transcribe',
-                    audio: base64,
-                    mimeType: mimeType
-                });
-            };
-            reader.readAsDataURL(blob);
-        };
-
-        mediaRecorder.start(100);
-        showOverlay('recording');
-
-    } catch (err) {
-        console.error('Mic error:', err);
-        showOverlay('error',
-            err.name === 'NotAllowedError'
-                ? 'Microphone denied — click the address bar lock icon to allow'
-                : err.message || 'Failed to start recording'
-        );
-        setTimeout(hideOverlay, 4000);
-    }
-}
-
-function stopRecording() {
-    if (mediaRecorder && mediaRecorder.state === 'recording') {
-        mediaRecorder.stop();
-    }
-}
 
 // ── Text insertion ──────────────────────────────────────────────────────────
 
