@@ -2,16 +2,18 @@
 // Receives audio from content script, calls Whisper API, returns text.
 
 // Settings (loaded from storage, updated via onChanged)
-let settings = { endpoint: '', language: '' };
+let settings = { endpoint: '', language: '', model: '' };
 
-browser.storage.local.get(['endpoint', 'language']).then(s => {
+browser.storage.local.get(['endpoint', 'language', 'model']).then(s => {
     settings.endpoint = s.endpoint || '';
     settings.language = s.language || '';
+    settings.model = s.model || '';
 });
 
 browser.storage.onChanged.addListener((changes) => {
     if (changes.endpoint) settings.endpoint = changes.endpoint.newValue || '';
     if (changes.language) settings.language = changes.language.newValue || '';
+    if (changes.model) settings.model = changes.model.newValue || '';
 });
 
 // Browser action click: toggle or open options
@@ -54,7 +56,7 @@ async function transcribe(base64Audio, mimeType, tabId) {
 
         const formData = new FormData();
         formData.append('file', blob, 'recording.webm');
-        formData.append('model', 'Systran/faster-whisper-large-v3');
+        formData.append('model', settings.model || 'Systran/faster-whisper-large-v3');
         formData.append('response_format', 'json');
         if (settings.language) {
             formData.append('language', settings.language);

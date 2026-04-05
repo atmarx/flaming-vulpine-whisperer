@@ -73,6 +73,30 @@
             font-family: monospace;
             font-size: 0.8rem;
         }
+        .model-row {
+            margin-bottom: 1rem;
+        }
+        .model-row label { margin-bottom: 0.4rem; }
+        .fetch-btn {
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            border: 1px solid #333;
+            background: #16213e;
+            color: #e94560;
+            font-size: 0.8rem;
+            cursor: pointer;
+            font-family: inherit;
+            margin-top: 0.3rem;
+        }
+        .fetch-btn:hover:not(:disabled) { background: #1a1a3e; border-color: #e94560; }
+        .fetch-btn:disabled { opacity: 0.4; cursor: default; }
+        .fetch-status {
+            font-size: 0.75rem;
+            margin-left: 0.5rem;
+            color: #888;
+        }
+        .fetch-status.error { color: #e94560; }
+        .fetch-status.ok { color: #4ecca3; }
     </style>
 </head>
 <body>
@@ -83,6 +107,17 @@
         <input type="url" id="endpoint" placeholder="https://voice.example.com">
         <span class="hint">/v1/audio/transcriptions is appended automatically</span>
     </label>
+
+    <div class="model-row">
+        <label>
+            <span class="label-text">Model</span>
+            <select id="model" disabled>
+                <option value="">Enter endpoint first</option>
+            </select>
+        </label>
+        <button id="fetch-models" class="fetch-btn" disabled>Fetch models</button>
+        <span id="fetchStatus" class="fetch-status"></span>
+    </div>
 
     <label>
         <span class="label-text">Language (optional)</span>
