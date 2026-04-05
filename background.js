@@ -54,6 +54,7 @@ async function transcribe(base64Audio, mimeType, tabId) {
 
         const formData = new FormData();
         formData.append('file', blob, 'recording.webm');
+        formData.append('model', 'Systran/faster-whisper-large-v3');
         formData.append('response_format', 'json');
         if (settings.language) {
             formData.append('language', settings.language);
