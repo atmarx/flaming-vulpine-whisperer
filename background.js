@@ -17,6 +17,38 @@ browser.storage.onChanged.addListener((changes) => {
     if (changes.model) settings.model = changes.model.newValue || '';
 });
 
+// ── Mic permission ──────────────────────────────────────────────────────────
+// Background pages need a user gesture to first acquire mic access.
+// browserAction click provides that gesture.  After the first grant,
+// Firefox caches permission for the moz-extension:// origin.
+
+let micPermissionGranted = false;
+
+async function checkMicPermission() {
+    try {
+        const status = await navigator.permissions.query({ name: 'microphone' });
+        micPermissionGranted = (status.state === 'granted');
+        status.addEventListener('change', () => {
+            micPermissionGranted = (status.state === 'granted');
+        });
+    } catch (e) {
+        // permissions.query not supported for microphone — we'll find out on first use
+    }
+}
+checkMicPermission();
+
+async function warmMicPermission() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(t => t.stop());
+        micPermissionGranted = true;
+        return true;
+    } catch (e) {
+        console.error('Mic permission denied:', e);
+        return false;
+    }
+}
+
 // ── Recording state ─────────────────────────────────────────────────────────
 
 let mediaRecorder = null;
@@ -27,6 +59,15 @@ let recordingTabId = null;
 
 async function startRecording(tabId) {
     if (mediaRecorder && mediaRecorder.state === 'recording') return;
+
+    if (!micPermissionGranted) {
+        sendToTab(tabId, {
+            action: 'error',
+            message: 'Click the extension icon once to grant mic access'
+        });
+        return;
+    }
+
     recordingTabId = tabId;
 
     try {
@@ -69,10 +110,11 @@ async function startRecording(tabId) {
         };
 
         mediaRecorder.start(100);
+        sendToTab(tabId, { action: 'recording-started' });
     } catch (err) {
         console.error('Mic error:', err);
         const msg = err.name === 'NotAllowedError'
-            ? 'Microphone denied — check extension permissions'
+            ? 'Click the extension icon once to grant mic access'
             : err.message || 'Failed to start recording';
         sendToTab(tabId, { action: 'error', message: msg });
     }
@@ -84,13 +126,26 @@ function stopRecording() {
     }
 }
 
-// ── Browser action click: toggle or open options ────────────────────────────
+// ── Browser action click — grants mic + toggles recording ───────────────────
 
-browser.browserAction.onClicked.addListener((tab) => {
+browser.browserAction.onClicked.addListener(async (tab) => {
     if (!settings.endpoint) {
         browser.runtime.openOptionsPage();
         return;
     }
+
+    // First click: warm mic permission (user gesture required)
+    if (!micPermissionGranted) {
+        const ok = await warmMicPermission();
+        if (ok) {
+            sendToTab(tab.id, { action: 'info', message: 'Mic ready — use Alt+R to record' });
+        } else {
+            sendToTab(tab.id, { action: 'error', message: 'Mic permission denied' });
+        }
+        return;
+    }
+
+    // Already permissioned — toggle recording
     browser.tabs.sendMessage(tab.id, { action: 'toggle-recording' }).catch(() => {});
 });
 
@@ -109,7 +164,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
     }
 });
 
-// ─�� Transcription ───────────────────────────────────────────────────────────
+// ── Transcription ───────────────────────────────────────────────────────────
 
 async function transcribe(blob, tabId) {
     if (!settings.endpoint) {
