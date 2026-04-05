@@ -47,13 +47,11 @@ async function checkMicPermission() {
 }
 
 function updateBrowserAction() {
+    // Always use onClicked handler — no popup
+    browser.browserAction.setPopup({ popup: '' });
     if (micPermissionGranted) {
-        // Permission granted — clicks go to onClicked handler (toggle recording)
-        browser.browserAction.setPopup({ popup: '' });
         browser.browserAction.setTitle({ title: 'Flaming Vulpine Whisperer (click to toggle recording)' });
     } else {
-        // Need permission — clicks open the permission popup
-        browser.browserAction.setPopup({ popup: 'mic-permission.html' });
         browser.browserAction.setTitle({ title: 'Flaming Vulpine Whisperer (click to grant mic access)' });
     }
 }
@@ -137,13 +135,21 @@ function stopRecording() {
     }
 }
 
-// ── Browser action click (only fires when popup is cleared = mic granted) ───
+// ── Browser action click ────────────────────────────────────────────────────
 
 browser.browserAction.onClicked.addListener(async (tab) => {
     if (!settings.endpoint) {
         browser.runtime.openOptionsPage();
         return;
     }
+
+    if (!micPermissionGranted) {
+        // Open permission page as a real tab — Firefox shows permission
+        // prompts in tabs but not in popups
+        browser.tabs.create({ url: browser.runtime.getURL('mic-permission.html') });
+        return;
+    }
+
     browser.tabs.sendMessage(tab.id, { action: 'toggle-recording' }).catch(() => {});
 });
 

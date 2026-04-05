@@ -38,15 +38,12 @@
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         stream.getTracks().forEach(t => t.stop());
 
-        msg.innerHTML = '<span class="status ok">Mic ready!</span> Use <kbd>Alt</kbd>+<kbd>R</kbd> to record.';
+        msg.innerHTML = '<span class="status ok">Mic ready!</span> Use <kbd>Alt</kbd>+<kbd>R</kbd> to record. You can close this tab.';
 
         // Tell background we're good
         browser.runtime.sendMessage({ action: 'mic-permission-granted' });
-
-        // Auto-close after a moment
-        setTimeout(() => window.close(), 1500);
       } catch (e) {
-        msg.innerHTML = '<span class="status err">Mic denied.</span> Check browser permissions and try again.';
+        msg.innerHTML = '<span class="status err">Mic denied.</span> Check the address bar or site permissions and try again.';
       }
     })();
   </script>
