@@ -18,9 +18,10 @@ browser.storage.onChanged.addListener((changes) => {
 });
 
 // ── Mic permission ──────────────────────────────────────────────────────────
-// Background pages need a user gesture to first acquire mic access.
-// browserAction click provides that gesture.  After the first grant,
-// Firefox caches permission for the moz-extension:// origin.
+// Background page can't show a permission prompt (no visible window).
+// First icon click opens mic-permission.html as a popup — that page
+// calls getUserMedia, Firefox shows the prompt, permission is cached
+// for the moz-extension:// origin.  After that, background can record.
 
 let micPermissionGranted = false;
 
@@ -30,24 +31,34 @@ async function checkMicPermission() {
         micPermissionGranted = (status.state === 'granted');
         status.addEventListener('change', () => {
             micPermissionGranted = (status.state === 'granted');
+            updateBrowserAction();
         });
     } catch (e) {
-        // permissions.query not supported for microphone — we'll find out on first use
+        // permissions.query not supported for microphone — try getUserMedia
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            stream.getTracks().forEach(t => t.stop());
+            micPermissionGranted = true;
+        } catch (e2) {
+            micPermissionGranted = false;
+        }
     }
+    updateBrowserAction();
 }
-checkMicPermission();
 
-async function warmMicPermission() {
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        stream.getTracks().forEach(t => t.stop());
-        micPermissionGranted = true;
-        return true;
-    } catch (e) {
-        console.error('Mic permission denied:', e);
-        return false;
+function updateBrowserAction() {
+    if (micPermissionGranted) {
+        // Permission granted — clicks go to onClicked handler (toggle recording)
+        browser.browserAction.setPopup({ popup: '' });
+        browser.browserAction.setTitle({ title: 'Flaming Vulpine Whisperer (click to toggle recording)' });
+    } else {
+        // Need permission — clicks open the permission popup
+        browser.browserAction.setPopup({ popup: 'mic-permission.html' });
+        browser.browserAction.setTitle({ title: 'Flaming Vulpine Whisperer (click to grant mic access)' });
     }
 }
+
+checkMicPermission();
 
 // ── Recording state ─────────────────────────────────────────────────────────
 
@@ -126,26 +137,13 @@ function stopRecording() {
     }
 }
 
-// ── Browser action click — grants mic + toggles recording ───────────────────
+// ── Browser action click (only fires when popup is cleared = mic granted) ───
 
 browser.browserAction.onClicked.addListener(async (tab) => {
     if (!settings.endpoint) {
         browser.runtime.openOptionsPage();
         return;
     }
-
-    // First click: warm mic permission (user gesture required)
-    if (!micPermissionGranted) {
-        const ok = await warmMicPermission();
-        if (ok) {
-            sendToTab(tab.id, { action: 'info', message: 'Mic ready — use Alt+R to record' });
-        } else {
-            sendToTab(tab.id, { action: 'error', message: 'Mic permission denied' });
-        }
-        return;
-    }
-
-    // Already permissioned — toggle recording
     browser.tabs.sendMessage(tab.id, { action: 'toggle-recording' }).catch(() => {});
 });
 
@@ -158,6 +156,10 @@ browser.runtime.onMessage.addListener((msg, sender) => {
             break;
         case 'stop-recording':
             stopRecording();
+            break;
+        case 'mic-permission-granted':
+            micPermissionGranted = true;
+            updateBrowserAction();
             break;
         case 'check-endpoint':
             return Promise.resolve({ configured: !!settings.endpoint });

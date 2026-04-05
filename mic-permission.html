@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  body {
+    width: 280px;
+    padding: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #1a1a2e;
+    color: #eee;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  h2 { font-size: 14px; color: #e94560; margin: 0 0 8px; font-weight: 500; }
+  p { margin: 0 0 12px; color: #aaa; }
+  .status { font-weight: 600; }
+  .status.ok { color: #4ecca3; }
+  .status.err { color: #e94560; }
+  kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 3px;
+    border: 1px solid #555;
+    background: #16213e;
+    font-family: monospace;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+  <h2>Microphone Access</h2>
+  <p id="msg">Requesting mic permission...</p>
+  <script>
+    const msg = document.getElementById('msg');
+
+    (async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(t => t.stop());
+
+        msg.innerHTML = '<span class="status ok">Mic ready!</span> Use <kbd>Alt</kbd>+<kbd>R</kbd> to record.';
+
+        // Tell background we're good
+        browser.runtime.sendMessage({ action: 'mic-permission-granted' });
+
+        // Auto-close after a moment
+        setTimeout(() => window.close(), 1500);
+      } catch (e) {
+        msg.innerHTML = '<span class="status err">Mic denied.</span> Check browser permissions and try again.';
+      }
+    })();
+  </script>
+</body>
+</html>
