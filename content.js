@@ -87,6 +87,7 @@ async function startRecording() {
         };
 
         mediaRecorder.onstop = async () => {
+            stopWaveform();
             stream.getTracks().forEach(t => t.stop());
 
             // Discard recordings shorter than 300ms
@@ -115,6 +116,7 @@ async function startRecording() {
 
         mediaRecorder.start(100);
         showOverlay('recording');
+        startWaveform(stream);
 
     } catch (err) {
         console.error('Mic error:', err);
@@ -172,6 +174,11 @@ let overlayRoot = null;
 let overlayEl = null;
 let overlayIcon = null;
 let overlayText = null;
+let waveformCanvas = null;
+let waveformCtx = null;
+let audioContext = null;
+let analyser = null;
+let waveformAnimId = null;
 
 function ensureOverlay() {
     if (overlayHost) return;
@@ -212,13 +219,10 @@ function ensureOverlay() {
         .fvw-processing { background: #2d3a5c; }
         .fvw-info { background: #4ecca3; color: #1a1a2e; }
         .fvw-error { background: #c0392b; }
-        .fvw-dot {
-            width: 10px; height: 10px; border-radius: 50%; background: white;
-            animation: fvw-pulse 0.8s ease-in-out infinite;
-        }
-        @keyframes fvw-pulse {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.5; transform: scale(0.7); }
+        .fvw-waveform {
+            width: 80px;
+            height: 24px;
+            display: block;
         }
         .fvw-spinner {
             width: 14px; height: 14px;
@@ -233,8 +237,13 @@ function ensureOverlay() {
     overlayEl = document.createElement('div');
     overlayEl.className = 'fvw-pill';
     overlayIcon = document.createElement('div');
+    waveformCanvas = document.createElement('canvas');
+    waveformCanvas.className = 'fvw-waveform';
+    waveformCanvas.style.display = 'none';
+    waveformCtx = waveformCanvas.getContext('2d');
     overlayText = document.createElement('span');
     overlayEl.appendChild(overlayIcon);
+    overlayEl.appendChild(waveformCanvas);
     overlayEl.appendChild(overlayText);
     overlayRoot.appendChild(overlayEl);
 
@@ -249,21 +258,26 @@ function showOverlay(state, message) {
 
     switch (state) {
         case 'recording':
-            overlayIcon.className = 'fvw-dot';
+            overlayIcon.style.display = 'none';
+            waveformCanvas.style.display = '';
             overlayText.textContent = 'Recording...';
             overlayEl.className = 'fvw-pill fvw-recording';
             break;
         case 'processing':
+            waveformCanvas.style.display = 'none';
+            overlayIcon.style.display = '';
             overlayIcon.className = 'fvw-spinner';
             overlayText.textContent = 'Transcribing...';
             overlayEl.className = 'fvw-pill fvw-processing';
             break;
         case 'info':
+            waveformCanvas.style.display = 'none';
             overlayIcon.style.display = 'none';
             overlayText.textContent = message || 'Done';
             overlayEl.className = 'fvw-pill fvw-info';
             break;
         case 'error':
+            waveformCanvas.style.display = 'none';
             overlayIcon.style.display = 'none';
             overlayText.textContent = message || 'Error';
             overlayEl.className = 'fvw-pill fvw-error';
@@ -273,4 +287,67 @@ function showOverlay(state, message) {
 
 function hideOverlay() {
     if (overlayHost) overlayHost.style.display = 'none';
+}
+
+// ── Waveform visualization (Web Audio API) ─────────────────────────────────
+
+function startWaveform(stream) {
+    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    const source = audioContext.createMediaStreamSource(stream);
+    analyser = audioContext.createAnalyser();
+    analyser.fftSize = 2048;
+    source.connect(analyser);
+
+    const rect = waveformCanvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    waveformCanvas.width = rect.width * dpr;
+    waveformCanvas.height = rect.height * dpr;
+    waveformCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    drawWaveform(rect.width, rect.height);
+}
+
+function drawWaveform(w, h) {
+    const bufLen = analyser.frequencyBinCount;
+    const data = new Uint8Array(bufLen);
+    analyser.getByteTimeDomainData(data);
+
+    waveformCtx.clearRect(0, 0, w, h);
+
+    // Center reference line
+    waveformCtx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    waveformCtx.lineWidth = 1;
+    waveformCtx.beginPath();
+    waveformCtx.moveTo(0, h / 2);
+    waveformCtx.lineTo(w, h / 2);
+    waveformCtx.stroke();
+
+    // Waveform — white on the red pill
+    waveformCtx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    waveformCtx.lineWidth = 2;
+    waveformCtx.beginPath();
+    const sliceWidth = w / bufLen;
+    let x = 0;
+    for (let i = 0; i < bufLen; i++) {
+        const v = data[i] / 128.0;
+        const y = (v * h) / 2;
+        if (i === 0) waveformCtx.moveTo(x, y);
+        else waveformCtx.lineTo(x, y);
+        x += sliceWidth;
+    }
+    waveformCtx.stroke();
+
+    waveformAnimId = requestAnimationFrame(() => drawWaveform(w, h));
+}
+
+function stopWaveform() {
+    if (waveformAnimId) {
+        cancelAnimationFrame(waveformAnimId);
+        waveformAnimId = null;
+    }
+    if (audioContext) {
+        audioContext.close();
+        audioContext = null;
+        analyser = null;
+    }
 }
