@@ -1,0 +1,8 @@
+{
+  "name": "fvw-tests",
+  "private": true,
+  "type": "module",
+  "description": "Drives content.js in headless Firefox with a stubbed browser API. npm install && npx playwright-core install firefox && npm test",
+  "scripts": { "test": "node content.test.mjs" },
+  "devDependencies": { "playwright-core": "1.62.0" }
+}

@@ -147,11 +147,20 @@
         <span class="hint">Names and jargon to spell right. Sent as the transcription prompt; keep it short</span>
     </label>
 
+    <label>
+        <span class="label-text">After transcribing</span>
+        <select id="insertMode">
+            <option value="review">Review in a floating editor first</option>
+            <option value="direct">Insert straight into the field</option>
+        </select>
+        <span class="hint">The editor lets you fix words before they land: Enter inserts, Esc discards</span>
+    </label>
+
     <span id="savedIndicator" class="saved">Saved</span>
 
     <div class="shortcut-note">
-        Hold <kbd>Alt</kbd>+<kbd>R</kbd> to record. Rebind in
-        <kbd>about:addons</kbd> &rarr; gear icon &rarr; Manage Extension Shortcuts.
+        Hold <kbd>Alt</kbd>+<kbd>R</kbd> to record, release to transcribe.
+        Or click the toolbar icon to start and stop.
     </div>
 
     <script src="options.js"></script>

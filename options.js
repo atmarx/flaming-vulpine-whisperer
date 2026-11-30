@@ -4,6 +4,7 @@ const endpointEl = document.getElementById('endpoint');
 const languageEl = document.getElementById('language');
 const modelEl = document.getElementById('model');
 const vocabularyEl = document.getElementById('vocabulary');
+const insertModeEl = document.getElementById('insertMode');
 const fetchBtn = document.getElementById('fetch-models');
 const fetchStatus = document.getElementById('fetchStatus');
 const saved = document.getElementById('savedIndicator');
@@ -11,7 +12,8 @@ const saved = document.getElementById('savedIndicator');
 let saveTimeout = null;
 
 // Load saved settings
-browser.storage.local.get(['endpoint', 'language', 'model', 'vocabulary']).then(s => {
+browser.storage.local.get(['endpoint', 'language', 'model', 'vocabulary', 'insertMode']).then(s => {
+    insertModeEl.value = s.insertMode || 'review';
     endpointEl.value = s.endpoint || '';
     languageEl.value = s.language || '';
     vocabularyEl.value = s.vocabulary || '';
@@ -38,7 +40,8 @@ function save() {
         endpoint: endpointEl.value.trim(),
         language: languageEl.value,
         model: modelEl.value,
-        vocabulary: vocabularyEl.value.trim()
+        vocabulary: vocabularyEl.value.trim(),
+        insertMode: insertModeEl.value
     });
     saved.classList.add('show');
     clearTimeout(saveTimeout);
@@ -53,6 +56,7 @@ endpointEl.addEventListener('input', () => {
 languageEl.addEventListener('change', save);
 modelEl.addEventListener('change', save);
 vocabularyEl.addEventListener('input', save);
+insertModeEl.addEventListener('change', save);
 
 // Fetch models from the server
 fetchBtn.addEventListener('click', async () => {

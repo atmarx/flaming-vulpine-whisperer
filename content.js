@@ -3,10 +3,19 @@
 // sends to background for Whisper API transcription.
 
 let isHolding = false;
-let focusedElement = null;
+let target = null;          // { el, sel } — where the text is going
 let mediaRecorder = null;
 let audioChunks = [];
 let recordingStartTime = null;
+
+// 'review' = floating editor before insert (default); 'direct' = straight in
+let insertMode = 'review';
+browser.storage.local.get('insertMode').then(s => {
+    insertMode = s.insertMode || 'review';
+});
+browser.storage.onChanged.addListener((changes) => {
+    if (changes.insertMode) insertMode = changes.insertMode.newValue || 'review';
+});
 
 // ── Keyboard: hold Alt+R to record ──────────────────────────────────────────
 
@@ -17,7 +26,7 @@ document.addEventListener('keydown', (e) => {
         e.stopPropagation();
         if (!isHolding) {
             isHolding = true;
-            focusedElement = document.activeElement;
+            captureTarget();
             startRecording();
         }
     }
@@ -40,13 +49,16 @@ browser.runtime.onMessage.addListener((msg) => {
             if (mediaRecorder && mediaRecorder.state === 'recording') {
                 stopRecording();
             } else {
-                focusedElement = document.activeElement;
+                captureTarget();
                 startRecording();
             }
             break;
         case 'insert-text':
             hideOverlay();
-            insertText(focusedElement, msg.text + ' ');
+            // Direct mode still falls back to the editor when there's no
+            // field to land in, so dictation is never silently dropped.
+            if (insertMode === 'direct' && !draft.isOpen() && insertIntoTarget(msg.text)) break;
+            draft.addText(msg.text);
             break;
         case 'info':
             showOverlay('info', msg.message);
@@ -133,6 +145,68 @@ function stopRecording() {
     if (mediaRecorder && mediaRecorder.state === 'recording') {
         mediaRecorder.stop();
     }
+}
+
+// ── Target tracking ─────────────────────────────────────────────────────────
+
+const TEXT_INPUT_TYPES = ['', 'text', 'search', 'url', 'email', 'tel'];
+
+function isEditable(el) {
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    if (el.tagName === 'TEXTAREA') return !el.readOnly && !el.disabled;
+    if (el.tagName === 'INPUT') {
+        return TEXT_INPUT_TYPES.includes((el.getAttribute('type') || '').toLowerCase())
+            && !el.readOnly && !el.disabled;
+    }
+    return false;
+}
+
+// Follow focus into open shadow roots (web components)
+function deepActiveElement() {
+    let el = document.activeElement;
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+        el = el.shadowRoot.activeElement;
+    }
+    return el;
+}
+
+// Remember the field and caret before our editor takes focus.
+// While a draft is open, keep the original target — more dictation appends.
+function captureTarget() {
+    if (draft.isOpen()) return;
+    const el = deepActiveElement();
+    let sel = null;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+        try { sel = { start: el.selectionStart, end: el.selectionEnd }; } catch (_) {}
+    } else if (el && el.isContentEditable) {
+        const s = window.getSelection();
+        if (s.rangeCount) sel = { range: s.getRangeAt(0).cloneRange() };
+    }
+    target = { el, sel };
+}
+
+function restoreTarget() {
+    const { el, sel } = target;
+    el.focus({ preventScroll: true });
+    if (!sel) return;
+    try {
+        if (sel.range) {
+            const s = window.getSelection();
+            s.removeAllRanges();
+            s.addRange(sel.range);
+        } else if (sel.start != null) {
+            el.setSelectionRange(sel.start, sel.end);
+        }
+    } catch (_) { /* field changed under us — insert at its caret */ }
+}
+
+// Returns false if there's nowhere to put it
+function insertIntoTarget(text) {
+    if (!target || !isEditable(target.el) || !target.el.isConnected) return false;
+    restoreTarget();
+    insertText(target.el, text + ' ');
+    return true;
 }
 
 // ── Text insertion ──────────────────────────────────────────────────────────
@@ -288,6 +362,184 @@ function showOverlay(state, message) {
 function hideOverlay() {
     if (overlayHost) overlayHost.style.display = 'none';
 }
+
+// ── Draft editor: review and edit before it lands in the page ──────────────
+// Enter inserts, Shift+Enter is a newline, Esc discards. Recording again
+// while it's open appends. The page is touched once, with the final text.
+
+const draft = (() => {
+    let host = null, card, ta, insertBtn, discardBtn, hint;
+    let open = false;
+
+    function build() {
+        if (host) return;
+        host = document.createElement('div');
+        host.id = 'fvw-draft-host';
+        const root = host.attachShadow({ mode: 'closed' });
+
+        const style = document.createElement('style');
+        style.textContent = `
+            :host { all: initial; position: fixed; z-index: 2147483647; }
+            .card {
+                box-sizing: border-box;
+                display: flex; flex-direction: column; gap: 8px;
+                padding: 10px;
+                background: #1a1a2e;
+                border: 1px solid #e94560;
+                border-radius: 10px;
+                box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                font-size: 14px;
+                color: #eee;
+                animation: fvw-fadein 0.15s ease;
+            }
+            @keyframes fvw-fadein {
+                from { opacity: 0; transform: translateY(4px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+            textarea {
+                box-sizing: border-box;
+                width: 100%;
+                min-height: 4.5em;
+                max-height: 40vh;
+                resize: vertical;
+                padding: 8px;
+                border: 1px solid #333;
+                border-radius: 6px;
+                background: #16213e;
+                color: #eee;
+                font: inherit;
+                line-height: 1.4;
+            }
+            textarea:focus { outline: none; border-color: #e94560; }
+            .row { display: flex; align-items: center; gap: 8px; }
+            .hint { flex: 1; font-size: 11px; color: #888; }
+            button {
+                font: inherit; font-size: 12px; font-weight: 500;
+                padding: 5px 12px;
+                border-radius: 6px;
+                border: 1px solid #333;
+                background: #16213e; color: #eee;
+                cursor: pointer;
+            }
+            button:hover { border-color: #e94560; }
+            button.primary { background: #e94560; border-color: #e94560; color: white; }
+        `;
+        root.appendChild(style);
+
+        card = document.createElement('div');
+        card.className = 'card';
+        ta = document.createElement('textarea');
+        ta.spellcheck = true;
+        const row = document.createElement('div');
+        row.className = 'row';
+        hint = document.createElement('span');
+        hint.className = 'hint';
+        discardBtn = document.createElement('button');
+        discardBtn.textContent = 'Discard';
+        insertBtn = document.createElement('button');
+        insertBtn.className = 'primary';
+        row.append(hint, discardBtn, insertBtn);
+        card.append(ta, row);
+        root.appendChild(card);
+
+        ta.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                e.preventDefault();
+                commit();
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                discard();
+            }
+        });
+        ta.addEventListener('input', place);
+        insertBtn.addEventListener('click', commit);
+        discardBtn.addEventListener('click', discard);
+
+        // Keep the page from seeing our typing and clicks. Events retarget
+        // to the host, which isn't an input, so site shortcuts (GitHub's
+        // "s", Gmail's "c") would otherwise fire as you edit.
+        for (const type of ['keydown', 'keyup', 'keypress', 'beforeinput', 'input',
+                            'paste', 'copy', 'cut', 'mousedown', 'mouseup', 'click',
+                            'focusin', 'focusout', 'wheel']) {
+            host.addEventListener(type, (e) => e.stopPropagation());
+        }
+    }
+
+    function hasTarget() {
+        return !!(target && isEditable(target.el) && target.el.isConnected);
+    }
+
+    function place() {
+        const margin = 12;
+        const vw = window.innerWidth, vh = window.innerHeight;
+        const width = Math.min(520, vw - 2 * margin);
+        card.style.width = width + 'px';
+        const h = card.offsetHeight || 140;
+
+        const r = hasTarget() ? target.el.getBoundingClientRect() : null;
+        let left, top;
+        if (r && r.width && r.height && r.bottom > 0 && r.top < vh) {
+            left = Math.min(Math.max(r.left, margin), vw - width - margin);
+            top = r.bottom + 8;                                  // below the field
+            if (top + h > vh - margin) top = r.top - h - 8;      // else above it
+            if (top < margin) top = vh - h - margin;             // else pin to bottom
+        } else {
+            left = vw - width - margin * 2;
+            top = vh - h - 72;                                   // above the status pill
+        }
+        host.style.left = Math.max(margin, left) + 'px';
+        host.style.top = Math.max(margin, top) + 'px';
+    }
+
+    function addText(text) {
+        build();
+        if (!open) {
+            ta.value = text;
+            host.style.display = '';
+            if (!host.isConnected) document.documentElement.appendChild(host);
+            open = true;
+        } else {
+            const cur = ta.value.replace(/\s+$/, '');
+            ta.value = cur ? cur + ' ' + text : text;
+        }
+        const canInsert = hasTarget();
+        insertBtn.textContent = canInsert ? 'Insert' : 'Copy';
+        hint.textContent = (canInsert ? 'Enter inserts' : 'Enter copies')
+            + ' · Shift+Enter newline · Esc discards · Alt+R adds more';
+        place();
+        ta.focus({ preventScroll: true });
+        ta.selectionStart = ta.selectionEnd = ta.value.length;
+    }
+
+    function close() {
+        if (!host) return;
+        host.style.display = 'none';
+        ta.value = '';
+        open = false;
+    }
+
+    function discard() {
+        close();
+        if (hasTarget()) restoreTarget();
+    }
+
+    async function commit() {
+        const text = ta.value.trim();
+        close();
+        if (!text) return;
+        if (insertIntoTarget(text)) return;
+        try {
+            await navigator.clipboard.writeText(text);
+            showOverlay('info', 'Copied to clipboard');
+        } catch (_) {
+            showOverlay('error', 'No text field to insert into');
+        }
+        setTimeout(hideOverlay, 2000);
+    }
+
+    return { addText, close, isOpen: () => open };
+})();
 
 // ── Waveform visualization (Web Audio API) ─────────────────────────────────
 
