@@ -1,0 +1,82 @@
+# AMO listing copy
+
+Source of truth for the addons.mozilla.org Developer Hub fields.  Paste from here, so the listing and the code change together.  Excluded from the .xpi.
+
+## Name
+
+Flaming Vulpine Whisperer
+
+## Summary
+
+(AMO limit: 250 characters.)
+
+Dictate into any text box. Hold Alt+R, talk, release, fix what it misheard, press Enter. Audio goes only to the speech-to-text server you choose (any OpenAI-compatible endpoint) — never to the developer, never to Mozilla.
+
+## Description
+
+Dictation for Firefox, powered by your own speech-to-text server.
+
+HOW IT WORKS
+• Click into any text box: comments, email, chat, forms.
+• Hold Alt+R and speak. A small indicator shows your waveform while it listens.
+• Release. Your words appear in a small editor beside the box.
+• Fix anything, then press Enter to insert at your cursor. Esc discards. Hold Alt+R again to add more.
+• Prefer no review step? Switch to direct insert in the settings.
+
+YOUR SERVER, YOUR VOICE
+This extension has no cloud service of its own. You point it at a speech-to-text server that speaks the OpenAI transcription API (/v1/audio/transcriptions): faster-whisper-server/speaches, whisper.cpp's server, a homelab gateway, or any compatible service you trust.
+• Audio is sent only while you hold the key, and only to the endpoint you set.
+• Connections must use https. Plain http is allowed only for a server on your own machine (localhost).
+• No analytics, no accounts, no developer servers.
+
+WHY FIREFOX SAYS "PERSONALLY IDENTIFYING INFORMATION"
+Mozilla classifies voice recordings as personally identifying information whenever audio leaves the browser — even when it goes to a server you run. So the install prompt says so. What's actually sent: the recording, your vocabulary list, and your model and language choices, to your endpoint only.
+
+SETTINGS
+• Endpoint URL, with a "Fetch models" button that lists what your server offers
+• Language (or auto-detect)
+• Vocabulary: names and jargon to spell correctly, sent as the transcription prompt. You type this list. The extension never reads the page to build it.
+• After transcribing: review in the editor, or insert directly
+
+Open source (Apache-2.0). The fox art is CC0.
+
+## Categories
+
+- Other (Firefox has no dictation category; "Language Support" is about dictionaries and translation, not speech)
+
+## Tags
+
+dictation, speech to text, voice, whisper, accessibility, privacy, self-hosted
+
+## Links
+
+- Homepage: https://xram.net/projects/flaming-vulpine-whisperer
+- Support site: https://github.com/atmarx/flaming-vulpine-whisperer/issues
+- Support email: optional. Policy requires "appropriate support contact information", and the issues link covers it.
+- Contributions URL: **this is AMO's donate button, not a link to the code.** It accepts GitHub Sponsors, PayPal, Patreon, Liberapay, Ko-fi, Buy Me a Coffee and Open Collective URLs, and renders as "Support this developer".  Use `https://github.com/sponsors/atmarx` if you have Sponsors; otherwise leave it empty.  The source repo goes under Homepage or Support site.
+
+## License
+
+Apache License 2.0
+
+## Privacy policy
+
+Flaming Vulpine Whisperer has no servers and collects nothing for its developer.
+
+When you hold the record shortcut (or click the toolbar button to record), the extension records audio from your microphone. When you stop, it sends that recording to the speech-to-text endpoint you configured in the settings, along with your vocabulary list and your model and language choices. Nothing is sent at any other time, and nothing is sent anywhere else. The endpoint must use https unless it's on your own computer.
+
+The transcript comes back to your browser and is shown in an editor for you to review before it's inserted into the page. The extension does not store recordings or transcripts. Your settings (endpoint, model, language, vocabulary, insert mode) are kept in Firefox's local extension storage on your computer.
+
+What happens to audio on your server is up to that server and whoever runs it. If that's you, it's up to you.
+
+## Notes to reviewer
+
+The extension needs an OpenAI-compatible speech-to-text endpoint, which the user supplies.  To test without one, run speaches locally:
+
+    docker run --rm -p 8000:8000 ghcr.io/speaches-ai/speaches:latest-cpu
+
+Then set the endpoint to http://localhost:8000 (plain http is allowed for localhost only), click "Fetch models", choose a model, focus any text field, hold Alt+R, speak, and release.
+
+Source is shipped as-is: no bundler, no minification, no third-party libraries.
+
+TODO before the listed submission: run this recipe end to end. Newer speaches builds may need the model pulled first (`POST /v1/models/<id>`), and the reviewer note has to work as written.
