@@ -1,5 +1,7 @@
 # Flaming Vulpine Whisperer
 
+<p align="center"><img src="docs/fox-whisperer-560.webp" width="360" alt="A fox kit whispering into a grown fox's ear while the grown fox looks at you, head tilted"></p>
+
 A Firefox extension for speech-to-text dictation into any text field, powered by your own self-hosted Whisper API.
 
 Hold **Alt+R**, speak, release — your words appear in a small editor beside the field. Fix anything, press Enter, and they land at the cursor. Works with any OpenAI-compatible speech-to-text endpoint ([faster-whisper-server](https://github.com/fedirz/faster-whisper-server), [whisper.cpp](https://github.com/ggerganov/whisper.cpp), etc.).
@@ -71,6 +73,10 @@ Any server that implements the OpenAI `/v1/audio/transcriptions` endpoint:
 - `npx web-ext run` — launch Firefox with the extension loaded
 - `npx web-ext lint` — what CI runs
 - `cd test && npm install && npx playwright-core install firefox && npm test` — drives `content.js` in headless Firefox with a stubbed `browser` API
+
+## Art
+
+The fox art is AI-generated: MOSS-Image SFT, seed `1103729756`, `er_sde` sampler, `simple` scheduler, CFG 2.5, 25 steps. Generated on a blue background, which was then removed and the edges despilled. Prompted and selected by Andrew Marx.
 
 ## License
 

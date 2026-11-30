@@ -11,6 +11,14 @@
             padding: 1.5rem;
             min-width: 400px;
         }
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1.25rem;
+        }
+        .header img { width: 72px; height: 72px; flex: none; }
+        .header h1 { margin-bottom: 0; }
         h1 {
             font-size: 1.2rem;
             font-weight: 400;
@@ -101,7 +109,10 @@
     </style>
 </head>
 <body>
-    <h1>Flaming Vulpine Whisperer</h1>
+    <div class="header">
+        <img src="icons/fox-header.webp" alt="A fox kit whispering into a grown fox's ear">
+        <h1>Flaming Vulpine Whisperer</h1>
+    </div>
 
     <label>
         <span class="label-text">Whisper API endpoint</span>
