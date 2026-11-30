@@ -2,89 +2,105 @@
 
 <p align="center"><img src="docs/fox-whisperer-560.webp" width="360" alt="A fox kit whispering into a grown fox's ear while the grown fox looks at you, head tilted"></p>
 
-A Firefox extension for speech-to-text dictation into any text field, powered by your own self-hosted Whisper API.
+Dictation for Firefox, into any text box, using your own speech-to-text server.
 
-Hold **Alt+R**, speak, release — your words appear in a small editor beside the field. Fix anything, press Enter, and they land at the cursor. Works with any OpenAI-compatible speech-to-text endpoint ([faster-whisper-server](https://github.com/fedirz/faster-whisper-server), [whisper.cpp](https://github.com/ggerganov/whisper.cpp), etc.).
+Hold **Alt+R**, talk, let go.  Your words appear in a small editor beside the box.  Fix what it misheard, press Enter, and the text lands where your cursor was.  The audio goes to the server you point it at — [speaches](https://github.com/speaches-ai/speaches), [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a homelab gateway, anything that speaks the OpenAI transcription API — and nowhere else.
 
-No cloud. No subscription. Your server, your data.
+No account.  No analytics.  No developer servers.
+
+**Homepage:** [xram.net/projects/flaming-vulpine-whisperer](https://xram.net/projects/flaming-vulpine-whisperer) · **Download:** [signed releases](https://git.dev.xram.net/atmarx/flaming-vulpine-whisperer/releases) · **Coffee:** [buymeacoffee.com/atmarx](https://buymeacoffee.com/atmarx)
 
 ## Features
 
-- **Hold-to-record** — hold Alt+R to record, release to transcribe (or click the toolbar icon to start/stop)
-- **Review before insert** — a floating editor shows the transcript; Enter inserts, Shift+Enter adds a newline, Esc discards, Alt+R again appends more. Prefer it straight in? Switch to direct insert in options
-- **Works everywhere** — inserts text into `<input>`, `<textarea>`, and `contentEditable` elements, at the caret you left
-- **Vocabulary** — a static list of names and jargon, sent as the transcription prompt so they're spelled right. Typed by you; the page is never read
-- **Visual feedback** — floating pill with a live waveform while recording
-- **Configurable** — endpoint, model (fetched from your server), language
-- **Minimal** — no dependencies, no telemetry, no developer servers. Your voice goes only to the endpoint you set
-
-### What Firefox will tell you at install
-
-Firefox asks you to approve **personally identifying information**. That's Mozilla's category for voice recordings, and it applies whenever audio leaves the browser, even when it goes to your own server. The extension sends exactly three things, only while you're dictating, and only to the endpoint you configure: the recording, your vocabulary list, and your model and language choices. Nothing goes to the developer or to Mozilla.
-- **Shadow DOM overlay** — styling never conflicts with page CSS, and typing in the editor never triggers site shortcuts
+- **Hold-to-talk** — hold Alt+R to record, release to transcribe.  Or click the toolbar icon to start and stop
+- **Review before insert** — Enter inserts, Shift+Enter adds a newline, Esc discards, Alt+R again appends more.  Prefer it straight in?  Switch to direct insert in the settings
+- **Works in any text box** — `<input>`, `<textarea>`, and `contentEditable`, at the caret you left.  Inserted with `execCommand('insertText')`, so the page's own undo works
+- **Vocabulary** — names and jargon it keeps misspelling, sent as the transcription prompt.  You type the list.  The extension never reads the page to build it
+- **Live waveform** — a small pill in the corner shows that it's listening
+- **Stays out of the page's way** — the editor and pill live in a closed Shadow DOM, so site CSS can't touch them and typing in the editor never fires site shortcuts
+- **No dependencies** — plain JavaScript, no bundler, no minification
 
 ## Install
 
-### From source (temporary)
+Grab the latest `.xpi` from [releases](https://git.dev.xram.net/atmarx/flaming-vulpine-whisperer/releases) and open it in Firefox (or `about:addons` → gear → *Install Add-on From File*).  Releases are signed by Mozilla, so the add-on survives restarts and updates in release Firefox.  Needs Firefox 140 or newer.
 
-1. Clone this repo
-2. Open `about:debugging#/runtime/this-firefox`
-3. Click "Load Temporary Add-on"
-4. Select `manifest.json` from this directory
-5. Click the extension icon or go to options to set your Whisper API endpoint
+Not on addons.mozilla.org yet.  That's coming once it's had more daily use.
 
-### Signed release (permanent)
+### What Firefox will ask you to approve
 
-Tagged releases are signed by Mozilla (unlisted) and attached to the Gitea release as an `.xpi`. Open the `.xpi` in Firefox, or `about:addons` → gear icon → "Install Add-on From File". Signed add-ons survive restarts in release Firefox.
+**Personally identifying information.**  That's Mozilla's category for voice recordings, and it applies whenever audio leaves the browser — even when it goes to a server you run.  So the prompt says it, and it should.
 
-### Unsigned build (permanent, ESR / Developer Edition / Nightly only)
+What's actually sent, only while you're dictating, and only to the endpoint you set:
 
-1. `npx web-ext build`
-2. Set `xpinstall.signatures.required = false` in `about:config` (release Firefox ignores this)
-3. `about:addons` → gear icon → "Install Add-on From File" → the zip in `web-ext-artifacts/`
+- the recording
+- your vocabulary list
+- your model and language choices
+
+Nothing goes to the developer.  Nothing goes to Mozilla.  Recordings and transcripts aren't stored.  Settings stay in Firefox's local extension storage.
+
+Firefox will also ask for **microphone access** the first time you record on each site.  See [Known limitations](#known-limitations).
 
 ## Setup
 
-1. Set your Whisper API endpoint in the extension options (e.g., `https://voice.example.com`)
-   - The path `/v1/audio/transcriptions` is appended automatically
-   - It must be **https**. Plain http is allowed only for `localhost`, `127.0.0.1` and `[::1]`, where audio never crosses a network. Mozilla's add-on policy requires encryption for remote transport, and your voice deserves it anyway. A LAN server needs TLS in front of it, from Caddy, nginx, or whatever reverse proxy you already run
-2. Click "Fetch models" and pick one
-3. Optionally select a language (default: auto-detect) and add vocabulary
-4. Hold **Alt+R** in any text field to record
+1. Open the extension's settings and enter your endpoint, e.g. `https://voice.example.com`.  `/v1/audio/transcriptions` is appended for you
+2. Click **Fetch models** and pick one
+3. Optionally set a language (default: auto-detect) and add vocabulary
+4. Choose what happens after transcribing: **review** in the editor (default) or **insert directly**
+5. Click into any text box and hold **Alt+R**
 
-## Keyboard Shortcut
+### https only
 
-**Alt+R** — hold to record, release to stop. It's a page-level key listener (hold-to-talk needs key-up, which the commands API doesn't give us), so it isn't rebindable in Manage Extension Shortcuts.
+The endpoint must be **https**.  Plain http is allowed only for `localhost`, `127.0.0.1`, `[::1]` and `*.localhost`, where audio never crosses a network.  Mozilla's add-on policy requires encryption for remote transport, and your voice deserves it anyway.  A server on your LAN needs TLS in front of it — Caddy, nginx, Traefik, whatever reverse proxy you already run.
 
-## Compatible Servers
+### Compatible servers
 
-Any server that implements the OpenAI `/v1/audio/transcriptions` endpoint:
+Anything that implements `POST /v1/audio/transcriptions` (and ideally `GET /v1/models`):
 
-- [faster-whisper-server](https://github.com/fedirz/faster-whisper-server) — GPU-accelerated, CTranslate2
-- [whisper.cpp server](https://github.com/ggerganov/whisper.cpp) — CPU-optimized C++ implementation
-- [OpenAI API](https://platform.openai.com/docs/api-reference/audio) — the original cloud API
-- Any proxy or wrapper that speaks the same protocol
+- [speaches](https://github.com/speaches-ai/speaches) (formerly faster-whisper-server) — GPU or CPU, CTranslate2
+- [whisper.cpp server](https://github.com/ggml-org/whisper.cpp/tree/master/examples/server) — lean C++, runs well on CPU
+- [OpenAI API](https://platform.openai.com/docs/api-reference/audio) — works, but then your audio goes to OpenAI, which rather defeats the point
+- any gateway or proxy that speaks the same protocol
 
-## How It Works
+## Keyboard shortcut
 
-1. Content script captures Alt+R keydown/keyup and remembers the focused field and caret
-2. Content script records audio via `getUserMedia` + `MediaRecorder` (webm/opus)
-3. On release, the background script POSTs it to your endpoint as `multipart/form-data`
-4. The transcript opens in the review editor (or goes straight in, in direct mode)
-5. On Enter, the caret is restored and the text is inserted with `execCommand('insertText')`, so the page's undo works
+**Alt+R** — hold to record, release to stop.  Hold-to-talk needs a key-up event, which Firefox's commands API doesn't provide, so it's a page-level key listener and can't be rebound in *Manage Extension Shortcuts*.
+
+## Known limitations
+
+- **Mic permission is per site.**  Recording happens in the page's content script, so Firefox ties the mic grant to each site's origin.  The fix is recording from an extension-owned frame, for a single grant.  Planned.
+- **Some pages record silence.**  Sites that run their own audio pipeline (voice chat, call apps) can starve the content script's recorder.  Same fix as above.
+- **No live text yet.**  The transcript appears when you let go.  Streaming partial transcripts from servers that support it is planned; servers that don't will keep today's behavior.
+- **Restricted pages.**  Firefox doesn't run extensions on `about:` pages (reader view included) or addons.mozilla.org, so dictation doesn't work there.
+
+## How it works
+
+1. The content script catches Alt+R keydown and keyup, and remembers the focused field and caret
+2. It records with `getUserMedia` + `MediaRecorder` (webm/opus) and draws the waveform
+3. On release, the background script POSTs the audio to your endpoint as `multipart/form-data`, with your vocabulary as `prompt`
+4. The transcript opens in the review editor, or goes straight in in direct mode
+5. On Enter, the caret is restored and the text is inserted
 
 ## Development
 
 - `npx web-ext run` — launch Firefox with the extension loaded
 - `npx web-ext lint` — what CI runs
 - `cd test && npm install && npx playwright-core install firefox && npm test` — drives `content.js` in headless Firefox with a stubbed `browser` API
+- Or load it by hand: `about:debugging#/runtime/this-firefox` → *Load Temporary Add-on* → `manifest.json`.  Temporary add-ons vanish on restart
+
+### Releasing
+
+Bump `version` in `manifest.json`, commit, and push a matching tag (`v1.2.0`).  Woodpecker lints, builds, submits to AMO's unlisted channel for signing, and attaches the signed `.xpi` to the release.  The pipeline refuses a tag that doesn't match the manifest version.
 
 ## Art
 
-The fox art is AI-generated: MOSS-Image SFT, seed `1103729756`, `er_sde` sampler, `simple` scheduler, CFG 2.5, 25 steps. Generated on a blue background, which was then removed and the edges despilled. Prompted and selected by Andrew Marx. The model weights are [Apache-2.0](https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT/blob/main/LICENSE), with no restrictions on outputs.
+The fox art is AI-generated: MOSS-Image SFT, seed `1103729756`, `er_sde` sampler, `simple` scheduler, CFG 2.5, 25 steps.  Generated on a blue background, which was then removed and the edges despilled.  Prompted and selected by Andrew Marx.  The model weights are [Apache-2.0](https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT/blob/main/LICENSE), with no restrictions on outputs.
 
-The fox art (`docs/fox-whisperer*.webp`, `icons/fox-header.webp`) is dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Use it however you like. Credit is appreciated but not required. The code stays Apache-2.0.
+The fox art (`docs/*.webp`, `icons/fox-header.webp`) is dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).  Use it however you like.  Credit is appreciated, not required.
+
+## Built with
+
+Written with Claude, in three rounds: March 2026 (the first working version), April (model picker, the mic-permission detour, CI), and November (signing, the review editor, vocabulary, https-only).  Every commit carries a `Co-Authored-By` trailer naming the model.
 
 ## License
 
-Apache License 2.0 — see [LICENSE](LICENSE)
+Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).  The fox art is CC0, as above.

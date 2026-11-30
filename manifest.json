@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Flaming Vulpine Whisperer",
   "version": "1.1.0",
-  "description": "Hold-to-record speech-to-text into any text field using your self-hosted Whisper API",
+  "description": "Dictate into any text box. Hold Alt+R, talk, review, insert. Audio goes only to the speech-to-text server you choose.",
   "homepage_url": "https://xram.net/projects/flaming-vulpine-whisperer",
   "developer": {
     "name": "Andrew Marx",

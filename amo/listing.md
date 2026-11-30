@@ -53,7 +53,13 @@ dictation, speech to text, voice, whisper, accessibility, privacy, self-hosted
 - Homepage: https://xram.net/projects/flaming-vulpine-whisperer
 - Support site: https://github.com/atmarx/flaming-vulpine-whisperer/issues
 - Support email: optional. Policy requires "appropriate support contact information", and the issues link covers it.
-- Contributions URL: **this is AMO's donate button, not a link to the code.** It accepts GitHub Sponsors, PayPal, Patreon, Liberapay, Ko-fi, Buy Me a Coffee and Open Collective URLs, and renders as "Support this developer".  Use `https://github.com/sponsors/atmarx` if you have Sponsors; otherwise leave it empty.  The source repo goes under Homepage or Support site.
+- Contributions URL: https://buymeacoffee.com/atmarx  (AMO renders this as a "Support this developer" donate button.  The source repo goes under Homepage or Support site, not here.)
+
+## Repo metadata (GitHub and Gitea)
+
+- Description: keep the original line, it's still true: "Do you have a GPU you can run Whisper on and want to be able to use that to put text into Firefox? Then have I got the extension for you."  (A CPU-only whisper.cpp box works too, but the joke is better with a GPU.)
+- Website: https://xram.net/projects/flaming-vulpine-whisperer
+- Topics: firefox-extension, webextension, speech-to-text, dictation, whisper, self-hosted, privacy
 
 ## License
 
