@@ -16,7 +16,11 @@ No cloud. No subscription. Your server, your data.
 - **Vocabulary** — a static list of names and jargon, sent as the transcription prompt so they're spelled right. Typed by you; the page is never read
 - **Visual feedback** — floating pill with a live waveform while recording
 - **Configurable** — endpoint, model (fetched from your server), language
-- **Minimal** — no dependencies, no tracking, no data collection
+- **Minimal** — no dependencies, no telemetry, no developer servers. Your voice goes only to the endpoint you set
+
+### What Firefox will tell you at install
+
+Firefox asks you to approve **personally identifying information**. That's Mozilla's category for voice recordings, and it applies whenever audio leaves the browser, even when it goes to your own server. The extension sends exactly three things, only while you're dictating, and only to the endpoint you configure: the recording, your vocabulary list, and your model and language choices. Nothing goes to the developer or to Mozilla.
 - **Shadow DOM overlay** — styling never conflicts with page CSS, and typing in the editor never triggers site shortcuts
 
 ## Install
