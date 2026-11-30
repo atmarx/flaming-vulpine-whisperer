@@ -67,8 +67,11 @@ async function transcribe(base64Audio, mimeType, tabId) {
             formData.append('prompt', settings.vocabulary);
         }
 
-        const base = settings.endpoint.replace(/\/+$/, '');
-        const url = base + '/v1/audio/transcriptions';
+        const endpoint = checkEndpoint(settings.endpoint);
+        if (!endpoint.ok) {
+            throw new Error((endpoint.error || 'No endpoint set') + ' — fix it in extension options');
+        }
+        const url = endpoint.base + '/v1/audio/transcriptions';
 
         const response = await fetch(url, {
             method: 'POST',

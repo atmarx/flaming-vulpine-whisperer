@@ -105,6 +105,8 @@
             color: #888;
         }
         .fetch-status.error { color: #e94560; }
+        .endpoint-error { color: #e94560; }
+        .endpoint-error:empty { display: none; }
         .fetch-status.ok { color: #4ecca3; }
     </style>
 </head>
@@ -117,7 +119,8 @@
     <label>
         <span class="label-text">Whisper API endpoint</span>
         <input type="url" id="endpoint" placeholder="https://voice.example.com">
-        <span class="hint">/v1/audio/transcriptions is appended automatically</span>
+        <span class="hint">Must be https (plain http only for localhost). /v1/audio/transcriptions is appended automatically</span>
+        <span id="endpointError" class="hint endpoint-error"></span>
     </label>
 
     <div class="model-row">
@@ -174,6 +177,7 @@
         Or click the toolbar icon to start and stop.
     </div>
 
+    <script src="endpoint.js"></script>
     <script src="options.js"></script>
 </body>
 </html>

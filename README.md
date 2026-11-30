@@ -47,6 +47,7 @@ Tagged releases are signed by Mozilla (unlisted) and attached to the Gitea relea
 
 1. Set your Whisper API endpoint in the extension options (e.g., `https://voice.example.com`)
    - The path `/v1/audio/transcriptions` is appended automatically
+   - It must be **https**. Plain http is allowed only for `localhost`, `127.0.0.1` and `[::1]`, where audio never crosses a network. Mozilla's add-on policy requires encryption for remote transport, and your voice deserves it anyway. A LAN server needs TLS in front of it, from Caddy, nginx, or whatever reverse proxy you already run
 2. Click "Fetch models" and pick one
 3. Optionally select a language (default: auto-detect) and add vocabulary
 4. Hold **Alt+R** in any text field to record

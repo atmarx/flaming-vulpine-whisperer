@@ -6,6 +6,7 @@ const modelEl = document.getElementById('model');
 const vocabularyEl = document.getElementById('vocabulary');
 const insertModeEl = document.getElementById('insertMode');
 const fetchBtn = document.getElementById('fetch-models');
+const endpointError = document.getElementById('endpointError');
 const fetchStatus = document.getElementById('fetchStatus');
 const saved = document.getElementById('savedIndicator');
 
@@ -18,10 +19,7 @@ browser.storage.local.get(['endpoint', 'language', 'model', 'vocabulary', 'inser
     languageEl.value = s.language || '';
     vocabularyEl.value = s.vocabulary || '';
 
-    // Enable fetch button if endpoint is set
-    if (s.endpoint) {
-        fetchBtn.disabled = false;
-    }
+    validateEndpoint();
 
     // If we have a saved model, show it in the dropdown
     if (s.model) {
@@ -48,9 +46,16 @@ function save() {
     saveTimeout = setTimeout(() => saved.classList.remove('show'), 1500);
 }
 
-// Enable/disable fetch button based on endpoint
+// Fetch only works against an endpoint that passes the https rule
+function validateEndpoint() {
+    const check = checkEndpoint(endpointEl.value);
+    endpointError.textContent = check.ok ? '' : check.error;
+    fetchBtn.disabled = !check.ok;
+    return check;
+}
+
 endpointEl.addEventListener('input', () => {
-    fetchBtn.disabled = !endpointEl.value.trim();
+    validateEndpoint();
     save();
 });
 languageEl.addEventListener('change', save);
@@ -60,8 +65,9 @@ insertModeEl.addEventListener('change', save);
 
 // Fetch models from the server
 fetchBtn.addEventListener('click', async () => {
-    const base = endpointEl.value.trim().replace(/\/+$/, '');
-    if (!base) return;
+    const check = validateEndpoint();
+    if (!check.ok) return;
+    const base = check.base;
 
     fetchBtn.disabled = true;
     fetchStatus.textContent = 'Fetching...';
