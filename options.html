@@ -33,7 +33,7 @@
             color: #888;
             margin-top: 0.2rem;
         }
-        input, select {
+        input, select, textarea {
             width: 100%;
             padding: 0.5rem;
             border-radius: 6px;
@@ -43,7 +43,8 @@
             font-size: 0.85rem;
             font-family: monospace;
         }
-        input:focus, select:focus {
+        textarea { resize: vertical; min-height: 4.5rem; line-height: 1.4; }
+        input:focus, select:focus, textarea:focus {
             outline: none;
             border-color: #e94560;
         }
@@ -138,6 +139,12 @@
             <option value="hi">Hindi</option>
         </select>
         <span class="hint">Force Whisper to transcribe in a specific language</span>
+    </label>
+
+    <label>
+        <span class="label-text">Vocabulary (optional)</span>
+        <textarea id="vocabulary" rows="3" maxlength="1000" placeholder="Siobhan, Nguyen, Kubernetes, PostgreSQL, Grafana"></textarea>
+        <span class="hint">Names and jargon to spell right. Sent as the transcription prompt; keep it short</span>
     </label>
 
     <span id="savedIndicator" class="saved">Saved</span>

@@ -2,18 +2,20 @@
 // Receives audio from content script, calls Whisper API, returns text.
 
 // Settings (loaded from storage, updated via onChanged)
-let settings = { endpoint: '', language: '', model: '' };
+let settings = { endpoint: '', language: '', model: '', vocabulary: '' };
 
-browser.storage.local.get(['endpoint', 'language', 'model']).then(s => {
+browser.storage.local.get(['endpoint', 'language', 'model', 'vocabulary']).then(s => {
     settings.endpoint = s.endpoint || '';
     settings.language = s.language || '';
     settings.model = s.model || '';
+    settings.vocabulary = s.vocabulary || '';
 });
 
 browser.storage.onChanged.addListener((changes) => {
     if (changes.endpoint) settings.endpoint = changes.endpoint.newValue || '';
     if (changes.language) settings.language = changes.language.newValue || '';
     if (changes.model) settings.model = changes.model.newValue || '';
+    if (changes.vocabulary) settings.vocabulary = changes.vocabulary.newValue || '';
 });
 
 // Browser action click: toggle or open options
@@ -59,6 +61,10 @@ async function transcribe(base64Audio, mimeType, tabId) {
         formData.append('response_format', 'json');
         if (settings.language) {
             formData.append('language', settings.language);
+        }
+        if (settings.vocabulary) {
+            // Static user vocabulary only — never page content.
+            formData.append('prompt', settings.vocabulary);
         }
 
         const base = settings.endpoint.replace(/\/+$/, '');
