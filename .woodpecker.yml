@@ -13,13 +13,13 @@ labels:
 
 steps:
   - name: lint
-    image: node:22-alpine
+    image: node:26-alpine
     commands:
       - npm install -g web-ext
       - web-ext lint --source-dir .
 
   - name: build
-    image: node:22-alpine
+    image: node:26-alpine
     depends_on: [lint]
     commands:
       - npm install -g web-ext
@@ -27,7 +27,7 @@ steps:
       - ls -la web-ext-artifacts/
 
   - name: release
-    image: node:22-alpine
+    image: node:26-alpine
     depends_on: [build]
     when:
       event: tag
