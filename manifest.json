@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Flaming Vulpine Whisperer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Hold-to-record speech-to-text into any text field using your self-hosted Whisper API",
   "browser_specific_settings": {
     "gecko": {

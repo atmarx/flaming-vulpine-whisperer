@@ -1,7 +1,10 @@
 # Flaming Vulpine Whisperer — CI Pipeline
 #
 # Every push to main: lint + build the .xpi
-# Tagged releases (v*): lint, build, upload .xpi to Gitea release
+# Tagged releases (v*): lint, build, sign (AMO unlisted), upload the signed
+# .xpi to a Gitea release. Signing needs Woodpecker secrets amo_jwt_issuer and
+# amo_jwt_secret (addons.mozilla.org → Developer Hub → Manage API Keys).
+# The tag must match manifest.json's version: v1.1.0 ↔ "1.1.0".
 
 when:
   - event: push
@@ -26,9 +29,29 @@ steps:
       - web-ext build --source-dir . --overwrite-dest --filename flaming-vulpine-whisperer-${CI_COMMIT_TAG:-${CI_COMMIT_SHA:0:7}}.xpi
       - ls -la web-ext-artifacts/
 
-  - name: release
+  - name: sign
     image: node:26-alpine
     depends_on: [build]
+    when:
+      event: tag
+    environment:
+      AMO_JWT_ISSUER:
+        from_secret: amo_jwt_issuer
+      AMO_JWT_SECRET:
+        from_secret: amo_jwt_secret
+    commands:
+      - |
+        MANIFEST_VERSION=$(node -p "require('./manifest.json').version")
+        if [ "v$MANIFEST_VERSION" != "$CI_COMMIT_TAG" ]; then
+          echo "Tag $CI_COMMIT_TAG does not match manifest version $MANIFEST_VERSION"; exit 1
+        fi
+      - npm install -g web-ext
+      - web-ext sign --channel=unlisted --api-key="$AMO_JWT_ISSUER" --api-secret="$AMO_JWT_SECRET" --source-dir . --artifacts-dir signed
+      - ls -la signed/
+
+  - name: release
+    image: node:26-alpine
+    depends_on: [sign]
     when:
       event: tag
     environment:
@@ -36,7 +59,7 @@ steps:
         from_secret: gitea_token
     commands:
       - apk add --no-cache curl jq
-      - XPI=$(ls web-ext-artifacts/*.xpi)
+      - XPI=$(ls signed/*.xpi)
       - echo "Uploading $XPI to Gitea release $CI_COMMIT_TAG"
       - |
         RELEASE_ID=$(curl -s -X POST \
