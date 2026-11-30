@@ -26,9 +26,24 @@ Grab the latest `.xpi` from [releases](https://git.dev.xram.net/atmarx/flaming-v
 
 Not on addons.mozilla.org yet.  That's coming once it's had more daily use.
 
-### What Firefox will ask you to approve
+## Permissions, line by line
 
-**Personally identifying information.**  That's Mozilla's category for voice recordings, and it applies whenever audio leaves the browser — even when it goes to a server you run.  So the prompt says it, and it should.
+Here's the install prompt, and what each line means for this extension.
+
+<p align="center"><img src="docs/install-prompt.webp" width="420" alt="Firefox's install prompt: Required permissions: access your data for all websites. Required data collection: personally identifying information. Optional: allow extension to run in private windows."></p>
+
+### "Access your data for all websites"
+
+This one sounds the worst, and it's the broadest thing the extension asks for.  It comes from `<all_urls>` in [`manifest.json`](manifest.json), used two ways:
+
+- **The content script runs on every page.**  That's how Alt+R works wherever you are.  On each page it listens for Alt+R, notes which text box has focus and where the caret is, records while you hold the key, and puts the transcript into that box.  It reads the box's current text only to insert into it — when a page doesn't support the normal insert command — and nothing from the page is ever sent anywhere.  It doesn't read the rest of the page, your history, or your cookies.  No vocabulary from the page, either: you type that list yourself.
+- **The background script can reach any server.**  Your speech-to-text server could be at any address, so the extension can't name it in advance.  The audio upload goes from the background script to the endpoint you set, and nowhere else.
+
+Could it ask for less?  Firefox's narrower option is `activeTab`, which only grants access after you click the toolbar button on each page.  That would mean "click, then hold Alt+R" on every new page.  Dictation you have to unlock every time is dictation you stop using, which is how this project stalled the first time.  The source is plain, unminified JavaScript — [`content.js`](content.js) and [`background.js`](background.js) — so you can check every line of this.
+
+### "Personally identifying information"
+
+That's Mozilla's category for voice recordings.  It applies whenever audio leaves the browser — even when it goes to a server you run.  So the prompt says it, and it should.
 
 What's actually sent, only while you're dictating, and only to the endpoint you set:
 
@@ -36,9 +51,15 @@ What's actually sent, only while you're dictating, and only to the endpoint you 
 - your vocabulary list
 - your model and language choices
 
-Nothing goes to the developer.  Nothing goes to Mozilla.  Recordings and transcripts aren't stored.  Settings stay in Firefox's local extension storage.
+Nothing goes to the developer.  Nothing goes to Mozilla.  Recordings and transcripts aren't stored.  Settings stay in Firefox's local extension storage — that's the `storage` permission, which Firefox doesn't list because it never leaves your computer.
 
-Firefox will also ask for **microphone access** the first time you record on each site.  See [Known limitations](#known-limitations).
+### "Allow extension to run in private windows"
+
+Optional, and off by default.  Turn it on if you want dictation in private windows.  The extension behaves the same there: it keeps no history, and audio still goes only to your endpoint.  What your server does with it — logs, caches — is up to your server.  You can change this later in `about:addons` → Flaming Vulpine Whisperer → *Run in Private Windows*.
+
+### Not in the prompt: the microphone
+
+Firefox asks for **microphone access** separately, the first time you record on each site, because the recording happens inside the page.  Allow it and choose *Remember this decision*, or Firefox will ask again next visit.  See [Known limitations](#known-limitations).
 
 ## Setup
 
