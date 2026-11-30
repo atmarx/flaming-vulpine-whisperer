@@ -18,8 +18,8 @@ Dictation for Firefox, powered by your own speech-to-text server.
 
 HOW IT WORKS
 • Click into any text box: comments, email, chat, forms.
-• Hold Alt+R and speak. A small indicator shows your waveform while it listens.
-• Release. Your words appear in a small editor beside the box.
+• Hold Alt+R and speak. A small editor opens beside the box, and your words appear in it as you say them.
+• Release. The finished transcript replaces the rough one.
 • Fix anything, then press Enter to insert at your cursor. Esc discards. Hold Alt+R again to add more.
 • Prefer no review step? Switch to direct insert in the settings.
 
@@ -37,6 +37,7 @@ SETTINGS
 • Language (or auto-detect)
 • Vocabulary: names and jargon to spell correctly, sent as the transcription prompt. You type this list. The extension never reads the page to build it.
 • After transcribing: review in the editor, or insert directly
+• Live text: on with your main model, on with a faster model, or off
 
 Open source (Apache-2.0). The fox art is CC0.
 
@@ -69,9 +70,9 @@ Apache License 2.0
 
 Flaming Vulpine Whisperer has no servers and collects nothing for its developer.
 
-When you hold the record shortcut (or click the toolbar button to record), the extension records audio from your microphone. When you stop, it sends that recording to the speech-to-text endpoint you configured in the settings, along with your vocabulary list and your model and language choices. Nothing is sent at any other time, and nothing is sent anywhere else. The endpoint must use https unless it's on your own computer.
+When you hold the record shortcut (or click the toolbar button to record), the extension records audio from your microphone. While you're recording, if live text is on (the default), it sends the recording so far to the speech-to-text endpoint you configured, about once a second, so you can see the words as you speak. When you stop, it sends the full recording once more for the final transcript. Each request carries the audio, your vocabulary list, and your model and language choices. Nothing is sent when you're not recording, and nothing is sent anywhere else. The endpoint must use https unless it's on your own computer.
 
-The transcript comes back to your browser and is shown in an editor for you to review before it's inserted into the page. The extension does not store recordings or transcripts. Your settings (endpoint, model, language, vocabulary, insert mode) are kept in Firefox's local extension storage on your computer.
+The transcript comes back to your browser and is shown in an editor for you to review before it's inserted into the page. The extension does not store recordings or transcripts. Your settings (endpoint, model, language, vocabulary, insert mode, live text) are kept in Firefox's local extension storage on your computer.
 
 What happens to audio on your server is up to that server and whoever runs it. If that's you, it's up to you.
 

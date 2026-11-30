@@ -4,7 +4,7 @@
 
 Dictation for Firefox, into any text box, using your own speech-to-text server.
 
-Hold **Alt+R**, talk, let go.  Your words appear in a small editor beside the box.  Fix what it misheard, press Enter, and the text lands where your cursor was.  The audio goes to the server you point it at — [speaches](https://github.com/speaches-ai/speaches), [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a homelab gateway, anything that speaks the OpenAI transcription API — and nowhere else.
+Hold **Alt+R** and talk.  A small editor opens beside the box and your words show up in it as you say them.  Let go, and the finished transcript replaces the rough one.  Fix what it misheard, press Enter, and the text lands where your cursor was.  The audio goes to the server you point it at — [speaches](https://github.com/speaches-ai/speaches), [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a homelab gateway, anything that speaks the OpenAI transcription API — and nowhere else.
 
 No account.  No analytics.  No developer servers.
 
@@ -13,6 +13,7 @@ No account.  No analytics.  No developer servers.
 ## Features
 
 - **Hold-to-talk** — hold Alt+R to record, release to transcribe.  Or click the toolbar icon to start and stop
+- **Live text** — the editor opens the moment you press Alt+R and fills in as you talk.  Works with any server: it re-sends the recording so far about once a second, one request at a time, so a slow server just updates less often.  Pick a fast model for the live pass and a careful one for the final
 - **Review before insert** — Enter inserts, Shift+Enter adds a newline, Esc discards, Alt+R again appends more.  Prefer it straight in?  Switch to direct insert in the settings
 - **Works in any text box** — `<input>`, `<textarea>`, and `contentEditable`, at the caret you left.  Inserted with `execCommand('insertText')`, so the page's own undo works
 - **Vocabulary** — names and jargon it keeps misspelling, sent as the transcription prompt.  You type the list.  The extension never reads the page to build it
@@ -67,7 +68,8 @@ Firefox asks for **microphone access** separately, the first time you record on 
 2. Click **Fetch models** and pick one
 3. Optionally set a language (default: auto-detect) and add vocabulary
 4. Choose what happens after transcribing: **review** in the editor (default) or **insert directly**
-5. Click into any text box and hold **Alt+R**
+5. Choose **live text**: on with the main model (default), on with a faster model, or off.  On a GPU server, a small fast model for live text and a bigger one for the final is the sweet spot
+6. Click into any text box and hold **Alt+R**
 
 ### https only
 
@@ -90,16 +92,17 @@ Anything that implements `POST /v1/audio/transcriptions` (and ideally `GET /v1/m
 
 - **Mic permission is per site.**  Recording happens in the page's content script, so Firefox ties the mic grant to each site's origin.  The fix is recording from an extension-owned frame, for a single grant.  Planned.
 - **Some pages record silence.**  Sites that run their own audio pipeline (voice chat, call apps) can starve the content script's recorder.  Same fix as above.
-- **No live text yet.**  The transcript appears when you let go.  Streaming partial transcripts from servers that support it is planned; servers that don't will keep today's behavior.
+- **Live text costs server time.**  Every pass re-transcribes the whole recording so far, so a long dictation means more work per pass.  Live updates pause after two minutes of continuous recording; the full transcript still arrives when you let go.  Turn live text off if your server is a laptop CPU.
 - **Restricted pages.**  Firefox doesn't run extensions on `about:` pages (reader view included) or addons.mozilla.org, so dictation doesn't work there.
 
 ## How it works
 
 1. The content script catches Alt+R keydown and keyup, and remembers the focused field and caret
 2. It records with `getUserMedia` + `MediaRecorder` (webm/opus) and draws the waveform
-3. On release, the background script POSTs the audio to your endpoint as `multipart/form-data`, with your vocabulary as `prompt`
-4. The transcript opens in the review editor, or goes straight in in direct mode
-5. On Enter, the caret is restored and the text is inserted
+3. While you hold the key, the recording so far is sent every ~0.7s (after the previous answer comes back) and the editor shows the result, read-only.  Answers that arrive after you let go are dropped
+4. On release, the background script POSTs the full audio to your endpoint as `multipart/form-data`, with your vocabulary as `prompt`
+5. The final transcript replaces the live text in the editor, or goes straight in in direct mode.  If the server errors, the live text stays so nothing is lost
+6. On Enter, the caret is restored and the text is inserted
 
 ## Development
 

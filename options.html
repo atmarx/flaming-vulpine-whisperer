@@ -170,6 +170,15 @@
         <span class="hint">The editor lets you fix words before they land: Enter inserts, Esc discards</span>
     </label>
 
+    <label>
+        <span class="label-text">Live text while you talk</span>
+        <select id="liveModel">
+            <option value="">On, with the model above</option>
+            <option value="off">Off: text appears when you let go</option>
+        </select>
+        <span class="hint">Re-sends the recording so far about once a second and shows the words as they form. A fast model here keeps it snappy on big servers; the final text always comes from the model above. Fetch models to list them</span>
+    </label>
+
     <span id="savedIndicator" class="saved">Saved</span>
 
     <div class="shortcut-note">

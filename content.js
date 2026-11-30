@@ -7,14 +7,25 @@ let target = null;          // { el, sel } — where the text is going
 let mediaRecorder = null;
 let audioChunks = [];
 let recordingStartTime = null;
+let session = 0;            // bumps per recording, so late live results are dropped
+let liveTimer = null;
+
+// Live text: while recording, re-send the audio so far and show what comes
+// back. One request in flight at a time, so a slow server just updates less
+// often. Works with any server; no streaming API needed.
+const LIVE_INTERVAL_MS = 700;
+const LIVE_MAX_MS = 120000;  // each pass re-sends everything; stop growing past 2 min
 
 // 'review' = floating editor before insert (default); 'direct' = straight in
 let insertMode = 'review';
-browser.storage.local.get('insertMode').then(s => {
+let liveModel = '';         // 'off' | '' (same as main model) | a model id
+browser.storage.local.get(['insertMode', 'liveModel']).then(s => {
     insertMode = s.insertMode || 'review';
+    liveModel = s.liveModel ?? '';
 });
 browser.storage.onChanged.addListener((changes) => {
     if (changes.insertMode) insertMode = changes.insertMode.newValue || 'review';
+    if (changes.liveModel) liveModel = changes.liveModel.newValue ?? '';
 });
 
 // ── Keyboard: hold Alt+R to record ──────────────────────────────────────────
@@ -27,7 +38,7 @@ document.addEventListener('keydown', (e) => {
         if (!isHolding) {
             isHolding = true;
             captureTarget();
-            startRecording();
+            startRecording(true);
         }
     }
 }, true);
@@ -61,10 +72,12 @@ browser.runtime.onMessage.addListener((msg) => {
             draft.addText(msg.text);
             break;
         case 'info':
+            draft.stopLive(false);   // "No speech detected": drop the live guess
             showOverlay('info', msg.message);
             setTimeout(hideOverlay, 2000);
             break;
         case 'error':
+            draft.stopLive(true);    // keep the live text; better than nothing
             showOverlay('error', msg.message);
             setTimeout(hideOverlay, 4000);
             break;
@@ -73,7 +86,7 @@ browser.runtime.onMessage.addListener((msg) => {
 
 // ── Recording (runs in page context — mic permissions work here) ────────────
 
-async function startRecording() {
+async function startRecording(fromHold = false) {
     if (mediaRecorder && mediaRecorder.state === 'recording') return;
 
     try {
@@ -86,6 +99,13 @@ async function startRecording() {
             }
         });
 
+        // Let go before the mic was ready (e.g. answering the permission
+        // prompt)? Then there's nothing to record.
+        if (fromHold && !isHolding) {
+            stream.getTracks().forEach(t => t.stop());
+            return;
+        }
+
         const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
             ? 'audio/webm;codecs=opus'
             : 'audio/webm';
@@ -93,42 +113,39 @@ async function startRecording() {
         mediaRecorder = new MediaRecorder(stream, { mimeType });
         audioChunks = [];
         recordingStartTime = Date.now();
+        const mySession = ++session;
 
         mediaRecorder.ondataavailable = (e) => {
             if (e.data.size > 0) audioChunks.push(e.data);
         };
 
         mediaRecorder.onstop = async () => {
+            clearTimeout(liveTimer);
             stopWaveform();
             stream.getTracks().forEach(t => t.stop());
 
             // Discard recordings shorter than 300ms
             const duration = Date.now() - recordingStartTime;
             if (duration < 300) {
+                draft.stopLive(false);
                 hideOverlay();
                 return;
             }
 
             showOverlay('processing');
+            if (draft.isLive()) draft.setNote('Finishing…');
 
-            const blob = new Blob(audioChunks, { type: mimeType });
-
-            // Convert to base64 for messaging to background
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                const base64 = reader.result.split(',')[1];
-                browser.runtime.sendMessage({
-                    action: 'transcribe',
-                    audio: base64,
-                    mimeType: mimeType
-                });
-            };
-            reader.readAsDataURL(blob);
+            const audio = await blobToBase64(new Blob(audioChunks, { type: mimeType }));
+            browser.runtime.sendMessage({ action: 'transcribe', audio, mimeType });
         };
 
         mediaRecorder.start(100);
         showOverlay('recording');
         startWaveform(stream);
+
+        // Review mode: the editor is up from the first moment, not after release
+        if (insertMode === 'review' || draft.isOpen()) draft.startLive();
+        if (liveModel !== 'off') startLive(mySession, mimeType);
 
     } catch (err) {
         console.error('Mic error:', err);
@@ -139,6 +156,56 @@ async function startRecording() {
         );
         setTimeout(hideOverlay, 4000);
     }
+}
+
+function isRecording(mySession) {
+    return mySession === session && mediaRecorder && mediaRecorder.state === 'recording';
+}
+
+function startLive(mySession, mimeType) {
+    const tick = async () => {
+        if (!isRecording(mySession)) return;
+        if (Date.now() - recordingStartTime > LIVE_MAX_MS) {
+            if (draft.isLive()) draft.setNote('Live text paused — the full transcript comes when you let go');
+            return;
+        }
+        if (audioChunks.length) {
+            let res;
+            try {
+                const audio = await blobToBase64(new Blob(audioChunks, { type: mimeType }));
+                res = await browser.runtime.sendMessage({ action: 'transcribe-partial', audio, mimeType });
+            } catch (_) {
+                return;              // live text is a bonus; the final still happens
+            }
+            if (!isRecording(mySession)) return;
+            if (!res || res.error) return;
+            if (res.text) showLive(res.text);
+        }
+        liveTimer = setTimeout(tick, LIVE_INTERVAL_MS);
+    };
+    liveTimer = setTimeout(tick, LIVE_INTERVAL_MS);
+}
+
+function showLive(text) {
+    if (draft.isLive()) {
+        draft.setLive(text);
+    } else {
+        // Direct mode: the pill shows the tail of what it's hearing
+        overlayText.textContent = text.length > 48 ? '…' + text.slice(-47) : text;
+    }
+}
+
+function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+    });
+}
+
+function recordingNow() {
+    return !!(mediaRecorder && mediaRecorder.state === 'recording');
 }
 
 function stopRecording() {
@@ -370,6 +437,8 @@ function hideOverlay() {
 const draft = (() => {
     let host = null, card, ta, insertBtn, discardBtn, hint;
     let open = false;
+    let live = false;       // recording now; textarea shows text as it forms
+    let base = '';          // what was in the editor before this recording
 
     function build() {
         if (host) return;
@@ -412,6 +481,14 @@ const draft = (() => {
                 line-height: 1.4;
             }
             textarea:focus { outline: none; border-color: #e94560; }
+            textarea::placeholder { color: #888; font-style: italic; }
+            .card.live textarea { color: #b8b8c8; border-color: #e94560; }
+            .card.live { animation: fvw-fadein 0.15s ease, fvw-pulse 1.6s ease-in-out infinite; }
+            @keyframes fvw-pulse {
+                0%, 100% { box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+                50% { box-shadow: 0 8px 24px rgba(0,0,0,0.4), 0 0 0 3px rgba(233,69,96,0.35); }
+            }
+            .card.live button { opacity: 0.5; pointer-events: none; }
             .row { display: flex; align-items: center; gap: 8px; }
             .hint { flex: 1; font-size: 11px; color: #888; }
             button {
@@ -492,17 +569,21 @@ const draft = (() => {
         host.style.top = Math.max(margin, top) + 'px';
     }
 
-    function addText(text) {
+    function join(a, b) {
+        const cur = a.replace(/\s+$/, '');
+        return cur && b ? cur + ' ' + b : cur || b;
+    }
+
+    function show() {
         build();
-        if (!open) {
-            ta.value = text;
-            host.style.display = '';
-            if (!host.isConnected) document.documentElement.appendChild(host);
-            open = true;
-        } else {
-            const cur = ta.value.replace(/\s+$/, '');
-            ta.value = cur ? cur + ' ' + text : text;
-        }
+        if (open) return;
+        ta.value = '';
+        host.style.display = '';
+        if (!host.isConnected) document.documentElement.appendChild(host);
+        open = true;
+    }
+
+    function ready() {
         const canInsert = hasTarget();
         insertBtn.textContent = canInsert ? 'Insert' : 'Copy';
         hint.textContent = (canInsert ? 'Enter inserts' : 'Enter copies')
@@ -512,19 +593,79 @@ const draft = (() => {
         ta.selectionStart = ta.selectionEnd = ta.value.length;
     }
 
+    function endLive() {
+        live = false;
+        card.classList.remove('live');
+        ta.readOnly = false;
+        ta.placeholder = '';
+    }
+
+    // Recording started: open (or keep) the editor, read-only until the
+    // final text lands. Focus stays where it is until then.
+    function startLive() {
+        show();
+        if (!live) base = ta.value;   // already live: previous final still on its way
+        live = true;
+        card.classList.add('live');
+        ta.readOnly = true;
+        ta.placeholder = 'Listening…';
+        setNote('Listening… let go of Alt+R to finish');
+        place();
+    }
+
+    function setLive(text) {
+        if (!live) return;
+        ta.value = join(base, text);
+        ta.scrollTop = ta.scrollHeight;
+        place();
+    }
+
+    function setNote(text) {
+        if (hint) hint.textContent = text;
+    }
+
+    // Recording ended without a final transcript (too short, no speech,
+    // error). keepPartial keeps the live text so a server error isn't a loss.
+    function stopLive(keepPartial) {
+        if (!live || recordingNow()) return;   // a newer recording owns the editor
+        endLive();
+        if (!keepPartial) ta.value = base;
+        if (!ta.value.trim()) { close(); return; }
+        ready();
+    }
+
+    function addText(text) {
+        if (live) {
+            base = join(base, text);       // final replaces the live guess
+            ta.value = base;
+            // Already recording again? Stay live; the new words go after this.
+            if (recordingNow()) { place(); return; }
+            endLive();
+        } else if (!open) {
+            show();
+            ta.value = text;
+        } else {
+            ta.value = join(ta.value, text);
+        }
+        ready();
+    }
+
     function close() {
         if (!host) return;
+        if (live) endLive();
         host.style.display = 'none';
         ta.value = '';
         open = false;
     }
 
     function discard() {
+        if (live) return;        // still recording; let it finish first
         close();
         if (hasTarget()) restoreTarget();
     }
 
     async function commit() {
+        if (live) return;
         const text = ta.value.trim();
         close();
         if (!text) return;
@@ -538,7 +679,10 @@ const draft = (() => {
         setTimeout(hideOverlay, 2000);
     }
 
-    return { addText, close, isOpen: () => open };
+    return {
+        addText, close, startLive, setLive, stopLive, setNote,
+        isOpen: () => open, isLive: () => live,
+    };
 })();
 
 // ── Waveform visualization (Web Audio API) ─────────────────────────────────

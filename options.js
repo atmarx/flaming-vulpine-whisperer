@@ -5,6 +5,7 @@ const languageEl = document.getElementById('language');
 const modelEl = document.getElementById('model');
 const vocabularyEl = document.getElementById('vocabulary');
 const insertModeEl = document.getElementById('insertMode');
+const liveModelEl = document.getElementById('liveModel');
 const fetchBtn = document.getElementById('fetch-models');
 const endpointError = document.getElementById('endpointError');
 const fetchStatus = document.getElementById('fetchStatus');
@@ -13,8 +14,9 @@ const saved = document.getElementById('savedIndicator');
 let saveTimeout = null;
 
 // Load saved settings
-browser.storage.local.get(['endpoint', 'language', 'model', 'vocabulary', 'insertMode']).then(s => {
+browser.storage.local.get(['endpoint', 'language', 'model', 'vocabulary', 'insertMode', 'liveModel']).then(s => {
     insertModeEl.value = s.insertMode || 'review';
+    setLiveModels(s.liveModel && s.liveModel !== 'off' ? [s.liveModel] : [], s.liveModel || '');
     endpointEl.value = s.endpoint || '';
     languageEl.value = s.language || '';
     vocabularyEl.value = s.vocabulary || '';
@@ -39,7 +41,8 @@ function save() {
         language: languageEl.value,
         model: modelEl.value,
         vocabulary: vocabularyEl.value.trim(),
-        insertMode: insertModeEl.value
+        insertMode: insertModeEl.value,
+        liveModel: liveModelEl.value
     });
     saved.classList.add('show');
     clearTimeout(saveTimeout);
@@ -62,6 +65,20 @@ languageEl.addEventListener('change', save);
 modelEl.addEventListener('change', save);
 vocabularyEl.addEventListener('input', save);
 insertModeEl.addEventListener('change', save);
+liveModelEl.addEventListener('change', save);
+
+// Live text: off, same as the main model, or any model the server lists
+function setLiveModels(models, selected) {
+    liveModelEl.length = 2;   // keep "same" and "off"
+    models.forEach(id => {
+        const opt = document.createElement('option');
+        opt.value = id;
+        opt.textContent = 'On, with ' + id;
+        liveModelEl.appendChild(opt);
+    });
+    liveModelEl.value = selected;
+    if (liveModelEl.value !== selected) liveModelEl.value = '';
+}
 
 // Fetch models from the server
 fetchBtn.addEventListener('click', async () => {
@@ -93,6 +110,7 @@ fetchBtn.addEventListener('click', async () => {
             modelEl.appendChild(opt);
         });
         modelEl.disabled = false;
+        setLiveModels(models, liveModelEl.value);
 
         fetchStatus.textContent = models.length + ' model' + (models.length > 1 ? 's' : '');
         fetchStatus.className = 'fetch-status ok';
