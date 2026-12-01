@@ -13,7 +13,7 @@ No account.  No analytics.  No developer servers.
 ## Features
 
 - **Hold-to-talk** — hold Alt+R to record, release to transcribe.  Or click the toolbar icon to start and stop
-- **Live text** — the editor opens the moment you press Alt+R and fills in as you talk.  Works with any server: it re-sends the recording so far about once a second, one request at a time, so a slow server just updates less often.  Pick a fast model for the live pass and a careful one for the final
+- **Live text** — the editor opens the moment you press Alt+R and fills in as you talk.  Works with any server: it re-sends the recording so far as soon as the last answer is back and there's 0.4s of new sound, one request at a time.  A fast server updates a couple of times a second; a slow one just updates less often.  Pick a fast model for the live pass and a careful one for the final
 - **Review before insert** — Enter inserts, Shift+Enter adds a newline, Esc discards, Alt+R again appends more.  Prefer it straight in?  Switch to direct insert in the settings
 - **Works in any text box** — `<input>`, `<textarea>`, and `contentEditable`, at the caret you left.  Inserted with `execCommand('insertText')`, so the page's own undo works
 - **Vocabulary** — names and jargon it keeps misspelling, sent as the transcription prompt.  You type the list.  The extension never reads the page to build it
@@ -99,7 +99,7 @@ Anything that implements `POST /v1/audio/transcriptions` (and ideally `GET /v1/m
 
 1. The content script catches Alt+R keydown and keyup, and remembers the focused field and caret
 2. It records with `getUserMedia` + `MediaRecorder` (webm/opus) and draws the waveform
-3. While you hold the key, the recording so far is sent every ~0.7s (after the previous answer comes back) and the editor shows the result, read-only.  Answers that arrive after you let go are dropped
+3. While you hold the key, the recording so far is sent whenever the previous answer is back and there's at least 0.4s of new audio, and the editor shows the result, read-only, with a waveform underneath.  Answers that arrive after you let go are dropped
 4. On release, the background script POSTs the full audio to your endpoint as `multipart/form-data`, with your vocabulary as `prompt`
 5. The final transcript replaces the live text in the editor, or goes straight in in direct mode.  If the server errors, the live text stays so nothing is lost
 6. On Enter, the caret is restored and the text is inserted

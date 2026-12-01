@@ -70,7 +70,7 @@ Apache License 2.0
 
 Flaming Vulpine Whisperer has no servers and collects nothing for its developer.
 
-When you hold the record shortcut (or click the toolbar button to record), the extension records audio from your microphone. While you're recording, if live text is on (the default), it sends the recording so far to the speech-to-text endpoint you configured, about once a second, so you can see the words as you speak. When you stop, it sends the full recording once more for the final transcript. Each request carries the audio, your vocabulary list, and your model and language choices. Nothing is sent when you're not recording, and nothing is sent anywhere else. The endpoint must use https unless it's on your own computer.
+When you hold the record shortcut (or click the toolbar button to record), the extension records audio from your microphone. While you're recording, if live text is on (the default), it sends the recording so far to the speech-to-text endpoint you configured, a few times a second, so you can see the words as you speak. When you stop, it sends the full recording once more for the final transcript. Each request carries the audio, your vocabulary list, and your model and language choices. Nothing is sent when you're not recording, and nothing is sent anywhere else. The endpoint must use https unless it's on your own computer.
 
 The transcript comes back to your browser and is shown in an editor for you to review before it's inserted into the page. The extension does not store recordings or transcripts. Your settings (endpoint, model, language, vocabulary, insert mode, live text) are kept in Firefox's local extension storage on your computer.
 

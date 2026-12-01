@@ -163,6 +163,8 @@ const releaseAltR = async (page) => { await page.keyboard.up('r'); await page.ke
   await page.waitForTimeout(300);
   let ed = await editor(page);
   check('editor opens as soon as recording starts', ed?.shown && ed.live, JSON.stringify(ed));
+  check('Insert button is labelled while listening', await page.evaluate(() =>
+    document.getElementById('fvw-draft-host').__root.querySelector('button.primary').textContent === 'Insert'));
   check('focus stays in the page while listening', (await active(page)) === 't', await active(page));
   await page.waitForTimeout(1500);
   ed = await editor(page);
@@ -266,7 +268,53 @@ const releaseAltR = async (page) => { await page.keyboard.up('r'); await page.ke
   await page.close();
 }
 
-// 13. Direct mode: no editor; the pill shows what it's hearing
+// 13. Cadence: a fast server gets a new pass every ~0.4s; the editor draws the waveform
+{
+  const page = await fresh('review');
+  await page.focus('#t');
+  await holdAltR(page);
+  await page.waitForTimeout(2200);
+  const n = await sent(page, 'transcribe-partial');
+  check('live passes every ~0.4s on a fast server', n >= 4 && n <= 6, String(n));
+  const inked = await page.evaluate(() => {
+    const c = document.getElementById('fvw-draft-host').__root.querySelector('canvas.wave');
+    if (!c || !c.width || getComputedStyle(c).display === 'none') return -1;
+    const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let on = 0; for (let i = 3; i < px.length; i += 4) if (px[i]) on++;
+    return on;
+  });
+  check('editor shows the waveform while live', inked > 50, String(inked));
+  await releaseAltR(page);
+  await page.waitForFunction(() => window.__sent.includes('transcribe'));
+  await send(page, 'done');
+  check('waveform hides once final lands', await page.evaluate(() =>
+    getComputedStyle(document.getElementById('fvw-draft-host').__root.querySelector('canvas.wave')).display === 'none'));
+  await page.close();
+}
+
+// 14. A slow server: never more than one pass in flight
+{
+  const page = await fresh('review', { partialDelay: 600 });
+  await page.evaluate(() => {
+    window.__inflight = 0; window.__maxInflight = 0;
+    const orig = browser.runtime.sendMessage;
+    browser.runtime.sendMessage = async (m) => {
+      if (m.action !== 'transcribe-partial') return orig(m);
+      window.__maxInflight = Math.max(window.__maxInflight, ++window.__inflight);
+      try { return await orig(m); } finally { window.__inflight--; }
+    };
+  });
+  await page.focus('#t');
+  await holdAltR(page);
+  await page.waitForTimeout(2500);
+  check('one live pass in flight at a time', (await page.evaluate(() => window.__maxInflight)) === 1);
+  const n = await sent(page, 'transcribe-partial');
+  check('slow server gets passes back to back', n >= 3 && n <= 4, String(n));
+  await releaseAltR(page);
+  await page.close();
+}
+
+// 15. Direct mode: no editor; the pill shows what it's hearing
 {
   const page = await fresh('direct');
   await page.focus('#t');

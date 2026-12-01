@@ -8,12 +8,14 @@ let mediaRecorder = null;
 let audioChunks = [];
 let recordingStartTime = null;
 let session = 0;            // bumps per recording, so late live results are dropped
-let liveTimer = null;
+let liveState = null;       // { session, mimeType, busy, sentAt, stopped } while live text runs
 
 // Live text: while recording, re-send the audio so far and show what comes
-// back. One request in flight at a time, so a slow server just updates less
-// often. Works with any server; no streaming API needed.
-const LIVE_INTERVAL_MS = 700;
+// back. A new pass goes out as soon as the last answer is back and there's
+// enough new sound, one request in flight at a time, so a fast server
+// updates every ~0.4s and a slow one just updates less often. Works with
+// any server; no streaming API needed. (Same scheme as overheard's chat.)
+const LIVE_MIN_NEW_MS = 400;
 const LIVE_MAX_MS = 120000;  // each pass re-sends everything; stop growing past 2 min
 
 // 'review' = floating editor before insert (default); 'direct' = straight in
@@ -117,10 +119,11 @@ async function startRecording(fromHold = false) {
 
         mediaRecorder.ondataavailable = (e) => {
             if (e.data.size > 0) audioChunks.push(e.data);
+            maybeSendLive();
         };
 
         mediaRecorder.onstop = async () => {
-            clearTimeout(liveTimer);
+            liveState = null;
             stopWaveform();
             stream.getTracks().forEach(t => t.stop());
 
@@ -145,7 +148,8 @@ async function startRecording(fromHold = false) {
 
         // Review mode: the editor is up from the first moment, not after release
         if (insertMode === 'review' || draft.isOpen()) draft.startLive();
-        if (liveModel !== 'off') startLive(mySession, mimeType);
+        liveState = liveModel === 'off' ? null
+            : { session: mySession, mimeType, busy: false, sentAt: recordingStartTime, stopped: false };
 
     } catch (err) {
         console.error('Mic error:', err);
@@ -162,28 +166,33 @@ function isRecording(mySession) {
     return mySession === session && mediaRecorder && mediaRecorder.state === 'recording';
 }
 
-function startLive(mySession, mimeType) {
-    const tick = async () => {
-        if (!isRecording(mySession)) return;
-        if (Date.now() - recordingStartTime > LIVE_MAX_MS) {
-            if (draft.isLive()) draft.setNote('Live text paused — the full transcript comes when you let go');
-            return;
-        }
-        if (audioChunks.length) {
-            let res;
-            try {
-                const audio = await blobToBase64(new Blob(audioChunks, { type: mimeType }));
-                res = await browser.runtime.sendMessage({ action: 'transcribe-partial', audio, mimeType });
-            } catch (_) {
-                return;              // live text is a bonus; the final still happens
-            }
-            if (!isRecording(mySession)) return;
-            if (!res || res.error) return;
-            if (res.text) showLive(res.text);
-        }
-        liveTimer = setTimeout(tick, LIVE_INTERVAL_MS);
-    };
-    liveTimer = setTimeout(tick, LIVE_INTERVAL_MS);
+// Called on every recorder chunk (~100ms) and whenever an answer comes back
+async function maybeSendLive() {
+    const l = liveState;
+    if (!l || l.busy || l.stopped || !isRecording(l.session)) return;
+    const now = Date.now();
+    if (now - l.sentAt < LIVE_MIN_NEW_MS || !audioChunks.length) return;
+    if (now - recordingStartTime > LIVE_MAX_MS) {
+        l.stopped = true;
+        if (draft.isLive()) draft.setNote('Live text paused — the full transcript comes when you let go');
+        return;
+    }
+    l.busy = true;
+    l.sentAt = now;
+    let res;
+    try {
+        const audio = await blobToBase64(new Blob(audioChunks, { type: l.mimeType }));
+        res = await browser.runtime.sendMessage({ action: 'transcribe-partial', audio, mimeType: l.mimeType });
+    } catch (_) {
+        l.stopped = true;            // live text is a bonus; the final still happens
+        return;
+    } finally {
+        l.busy = false;
+    }
+    if (!isRecording(l.session)) return;
+    if (!res || res.error) { l.stopped = true; return; }
+    if (res.text) showLive(res.text);
+    maybeSendLive();                 // enough new sound piled up while we waited? go again
 }
 
 function showLive(text) {
@@ -435,7 +444,7 @@ function hideOverlay() {
 // while it's open appends. The page is touched once, with the final text.
 
 const draft = (() => {
-    let host = null, card, ta, insertBtn, discardBtn, hint;
+    let host = null, card, ta, insertBtn, discardBtn, hint, wave, waveCtx;
     let open = false;
     let live = false;       // recording now; textarea shows text as it forms
     let base = '';          // what was in the editor before this recording
@@ -489,6 +498,8 @@ const draft = (() => {
                 50% { box-shadow: 0 8px 24px rgba(0,0,0,0.4), 0 0 0 3px rgba(233,69,96,0.35); }
             }
             .card.live button { opacity: 0.5; pointer-events: none; }
+            .wave { display: none; width: 100%; height: 28px; }
+            .card.live .wave { display: block; }
             .row { display: flex; align-items: center; gap: 8px; }
             .hint { flex: 1; font-size: 11px; color: #888; }
             button {
@@ -517,7 +528,10 @@ const draft = (() => {
         insertBtn = document.createElement('button');
         insertBtn.className = 'primary';
         row.append(hint, discardBtn, insertBtn);
-        card.append(ta, row);
+        wave = document.createElement('canvas');
+        wave.className = 'wave';
+        waveCtx = wave.getContext('2d');
+        card.append(ta, wave, row);
         root.appendChild(card);
 
         ta.addEventListener('keydown', (e) => {
@@ -609,6 +623,7 @@ const draft = (() => {
         card.classList.add('live');
         ta.readOnly = true;
         ta.placeholder = 'Listening…';
+        insertBtn.textContent = hasTarget() ? 'Insert' : 'Copy';
         setNote('Listening… let go of Alt+R to finish');
         place();
     }
@@ -618,6 +633,19 @@ const draft = (() => {
         ta.value = join(base, text);
         ta.scrollTop = ta.scrollHeight;
         place();
+    }
+
+    function drawWave(data) {
+        if (!live) return;
+        const w = wave.clientWidth, h = wave.clientHeight;
+        if (!w || !h) return;
+        const dpr = window.devicePixelRatio || 1;
+        if (wave.width !== Math.round(w * dpr)) {
+            wave.width = Math.round(w * dpr);
+            wave.height = Math.round(h * dpr);
+            waveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        strokeWave(waveCtx, data, w, h, 'rgba(233, 69, 96, 0.2)', '#e94560');
     }
 
     function setNote(text) {
@@ -680,7 +708,7 @@ const draft = (() => {
     }
 
     return {
-        addText, close, startLive, setLive, stopLive, setNote,
+        addText, close, startLive, setLive, stopLive, setNote, drawWave,
         isOpen: () => open, isLive: () => live,
     };
 })();
@@ -708,32 +736,37 @@ function drawWaveform(w, h) {
     const data = new Uint8Array(bufLen);
     analyser.getByteTimeDomainData(data);
 
-    waveformCtx.clearRect(0, 0, w, h);
-
-    // Center reference line
-    waveformCtx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-    waveformCtx.lineWidth = 1;
-    waveformCtx.beginPath();
-    waveformCtx.moveTo(0, h / 2);
-    waveformCtx.lineTo(w, h / 2);
-    waveformCtx.stroke();
-
-    // Waveform — white on the red pill
-    waveformCtx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-    waveformCtx.lineWidth = 2;
-    waveformCtx.beginPath();
-    const sliceWidth = w / bufLen;
-    let x = 0;
-    for (let i = 0; i < bufLen; i++) {
-        const v = data[i] / 128.0;
-        const y = (v * h) / 2;
-        if (i === 0) waveformCtx.moveTo(x, y);
-        else waveformCtx.lineTo(x, y);
-        x += sliceWidth;
-    }
-    waveformCtx.stroke();
+    // White on the red pill
+    strokeWave(waveformCtx, data, w, h, 'rgba(255, 255, 255, 0.2)', 'rgba(255, 255, 255, 0.9)');
+    // ...and red in the editor, where you're looking
+    draft.drawWave(data);
 
     waveformAnimId = requestAnimationFrame(() => drawWaveform(w, h));
+}
+
+function strokeWave(ctx, data, w, h, lineColor, waveColor) {
+    ctx.clearRect(0, 0, w, h);
+
+    // Center reference line
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, h / 2);
+    ctx.lineTo(w, h / 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = waveColor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const sliceWidth = w / data.length;
+    let x = 0;
+    for (let i = 0; i < data.length; i++) {
+        const y = (data[i] / 128.0) * h / 2;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+        x += sliceWidth;
+    }
+    ctx.stroke();
 }
 
 function stopWaveform() {
