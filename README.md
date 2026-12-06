@@ -60,7 +60,11 @@ Optional, and off by default.  Turn it on if you want dictation in private windo
 
 ### Not in the prompt: the microphone
 
-Firefox asks for **microphone access** separately, the first time you record on each site, because the recording happens inside the page.  Allow it and choose *Remember this decision*, or Firefox will ask again next visit.  See [Known limitations](#known-limitations).
+Firefox asks for **microphone access** separately, the first time you record on each site, because the recording happens inside the page.  Allow it and choose *Remember this decision*, or Firefox will ask again next visit.
+
+That's on purpose.  The extension can't record on a site you haven't okayed, even by accident.  Your grants live where Firefox keeps every other site permission: the padlock in the address bar, or *Settings → Privacy & Security → Permissions → Microphone*.  You can revoke any of them there.
+
+(We checked whether a single grant was possible.  Firefox ties a mic grant to the site you're on, even for a frame the extension owns.  Only a separate extension window gets a grant of its own, and a window popping up every time you press Alt+R is worse than one question per site.)
 
 ## Setup
 
@@ -90,8 +94,7 @@ Anything that implements `POST /v1/audio/transcriptions` (and ideally `GET /v1/m
 
 ## Known limitations
 
-- **Mic permission is per site.**  Recording happens in the page's content script, so Firefox ties the mic grant to each site's origin.  The fix is recording from an extension-owned frame, for a single grant.  Planned.
-- **Some pages record silence.**  Sites that run their own audio pipeline (voice chat, call apps) can starve the content script's recorder.  Same fix as above.
+- **Some pages record silence.**  Sites that run their own audio pipeline (voice chat, call apps) can starve the content script's recorder.
 - **Live text costs server time.**  Every pass re-transcribes the whole recording so far, so a long dictation means more work per pass.  Live updates pause after two minutes of continuous recording; the full transcript still arrives when you let go.  Turn live text off if your server is a laptop CPU.
 - **Restricted pages.**  Firefox doesn't run extensions on `about:` pages (reader view included) or addons.mozilla.org, so dictation doesn't work there.
 
