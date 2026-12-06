@@ -16,7 +16,8 @@ No account.  No analytics.  No developer servers.
 - **Live text** — the editor opens the moment you press Alt+R and fills in as you talk.  Works with any server: it re-sends the recording so far as soon as the last answer is back and there's 0.4s of new sound, one request at a time.  A fast server updates a couple of times a second; a slow one just updates less often.  Pick a fast model for the live pass and a careful one for the final
 - **Review before insert** — Enter inserts, Shift+Enter adds a newline, Esc discards, Alt+R again appends more.  Prefer it straight in?  Switch to direct insert in the settings
 - **Works in any text box** — `<input>`, `<textarea>`, and `contentEditable`, at the caret you left.  Inserted with `execCommand('insertText')`, so the page's own undo works
-- **Vocabulary** — names and jargon it keeps misspelling, sent as the transcription prompt.  You type the list.  The extension never reads the page to build it
+- **Or no text box at all** — press Alt+R anywhere.  With nowhere to insert, the editor opens in the corner and Enter copies the text to the clipboard instead
+- **Vocabulary** — names and jargon it keeps misspelling, sent as the transcription prompt.  You type the list.  The extension never reads the page to build it.  Speech models sometimes read the prompt back when they hear little or no speech; answers that are just your list (or a server's own list) are dropped instead of shown
 - **Live waveform** — a small pill in the corner shows that it's listening
 - **Stays out of the page's way** — the editor and pill live in a closed Shadow DOM, so site CSS can't touch them and typing in the editor never fires site shortcuts
 - **No dependencies** — plain JavaScript, no bundler, no minification
@@ -113,6 +114,7 @@ Anything that implements `POST /v1/audio/transcriptions` (and ideally `GET /v1/m
 - `npx web-ext lint` — what CI runs
 - `cd test && npm install && npx playwright-core install firefox && npm test` — drives `content.js` in headless Firefox with a stubbed `browser` API
 - Or load it by hand: `about:debugging#/runtime/this-firefox` → *Load Temporary Add-on* → `manifest.json`.  Temporary add-ons vanish on restart
+- Watching it work: `about:debugging#/runtime/this-firefox` → Flaming Vulpine Whisperer → *Inspect* → Console.  Every request logs one line: live or final, model, time, size, and the text (or why it was dropped).  The console is local and cleared on restart
 
 ### Releasing
 

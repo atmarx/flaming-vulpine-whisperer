@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Flaming Vulpine Whisperer",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Dictate into any text box. Hold Alt+R, talk, review, insert. Audio goes only to the speech-to-text server you choose.",
   "homepage_url": "https://xram.net/projects/flaming-vulpine-whisperer",
   "developer": {
@@ -25,7 +25,7 @@
     "<all_urls>"
   ],
   "background": {
-    "scripts": ["endpoint.js", "background.js"],
+    "scripts": ["endpoint.js", "echo.js", "background.js"],
     "persistent": true
   },
   "content_scripts": [{

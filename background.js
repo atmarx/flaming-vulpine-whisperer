@@ -38,7 +38,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
         // picked for this; the final always uses the main model.
         const model = settings.liveModel && settings.liveModel !== 'off'
             ? settings.liveModel : settings.model;
-        return requestTranscript(msg.audio, msg.mimeType, model)
+        return requestTranscript(msg.audio, msg.mimeType, model, 'live')
             .then(text => ({ text }), err => ({ error: err.message || 'failed' }));
     } else if (msg.action === 'check-endpoint') {
         return Promise.resolve({ configured: !!settings.endpoint });
@@ -56,7 +56,7 @@ async function transcribe(base64Audio, mimeType, tabId) {
     }
 
     try {
-        const text = await requestTranscript(base64Audio, mimeType, settings.model);
+        const text = await requestTranscript(base64Audio, mimeType, settings.model, 'final');
 
         if (text) {
             sendToTab(tabId, { action: 'insert-text', text });
@@ -73,8 +73,11 @@ async function transcribe(base64Audio, mimeType, tabId) {
     }
 }
 
-// POST audio to the endpoint; resolves to the trimmed transcript
-async function requestTranscript(base64Audio, mimeType, model) {
+// POST audio to the endpoint; resolves to the trimmed transcript, or '' when
+// the answer is just the vocabulary read back (see echo.js).  Every request
+// logs one line to the background console (about:debugging → Inspect), so you
+// can watch the live passes.  The console is local; nothing is kept.
+async function requestTranscript(base64Audio, mimeType, model, kind) {
     const endpoint = checkEndpoint(settings.endpoint);
     if (!endpoint.ok) {
         throw new Error((endpoint.error || 'No endpoint set') + ' — fix it in extension options');
@@ -100,6 +103,7 @@ async function requestTranscript(base64Audio, mimeType, model) {
         formData.append('prompt', settings.vocabulary);
     }
 
+    const t0 = performance.now();
     const response = await fetch(endpoint.base + '/v1/audio/transcriptions', {
         method: 'POST',
         body: formData
@@ -111,7 +115,11 @@ async function requestTranscript(base64Audio, mimeType, model) {
     }
 
     const data = await response.json();
-    return data.text?.trim() || '';
+    const text = data.text?.trim() || '';
+    const why = text ? echoReason(text, settings.vocabulary, kind === 'live') : '';
+    console.info(`[fvw] ${kind} ${model}: ${Math.round(performance.now() - t0)} ms, ` +
+        `${Math.round(bytes.length / 1024)} KB → ${why ? 'dropped (' + why + ') ' : ''}${JSON.stringify(text)}`);
+    return why ? '' : text;
 }
 
 function sendToTab(tabId, msg) {
