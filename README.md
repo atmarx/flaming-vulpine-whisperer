@@ -124,7 +124,7 @@ Bump `version` in `manifest.json`, commit, and push a matching tag (`v1.2.0`).  
 
 The fox art is AI-generated: MOSS-Image SFT, seed `1103729756`, `er_sde` sampler, `simple` scheduler, CFG 2.5, 25 steps.  Generated on a blue background, which was then removed and the edges despilled.  Prompted and selected by Andrew Marx.  The model weights are [Apache-2.0](https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT/blob/main/LICENSE), with no restrictions on outputs.
 
-The fox art (`docs/*.webp`, `icons/fox-header.webp`) is dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).  Use it however you like.  Credit is appreciated, not required.
+The fox art (`docs/*.webp`, `icons/fox-header.webp`, and the `icons/icon-*.png` crops) is dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).  Use it however you like.  Credit is appreciated, not required.
 
 ## Built with
 
