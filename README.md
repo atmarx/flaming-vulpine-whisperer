@@ -126,7 +126,7 @@ Signing is [`ci/amo-sign.mjs`](ci/amo-sign.mjs) rather than `web-ext sign`, so a
 
 The fox art is AI-generated: MOSS-Image SFT, seed `1103729756`, `er_sde` sampler, `simple` scheduler, CFG 2.5, 25 steps.  Generated on a blue background, which was then removed and the edges despilled.  Prompted and selected by Andrew Marx.  The model weights are [Apache-2.0](https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT/blob/main/LICENSE), with no restrictions on outputs.
 
-The toolbar icon, a fox mid-bark, was drawn by ChatGPT (GPT-6.2; OpenAI doesn't say which image model it called).  Crops of the photo turned to mush at 16 pixels, and so did Claude's attempts to place the pixels by hand.  Claude removed the stray specks the background removal left behind and scaled it down to each size.  The cleaned-up master is [`docs/fox-icon.webp`](docs/fox-icon.webp).
+The toolbar icon, a fox mid-bark, was drawn by ChatGPT: GPT-6.2, using a tool it knows only as `image_gen`.  Asked which model is behind that, it couldn't say.  Crops of the photo turned to mush at 16 pixels, and so did Claude's attempts to place the pixels by hand.  Claude removed the stray specks the background removal left behind and scaled it down to each size.  The cleaned-up master is [`docs/fox-icon.webp`](docs/fox-icon.webp).
 
 The fox art (`docs/*.webp`, `icons/fox-header.webp`, and the `icons/icon-*.png` toolbar icons) is dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).  Use it however you like.  Credit is appreciated, not required.
 
