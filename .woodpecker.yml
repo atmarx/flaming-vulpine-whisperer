@@ -45,8 +45,9 @@ steps:
         if [ "v$MANIFEST_VERSION" != "$CI_COMMIT_TAG" ]; then
           echo "Tag $CI_COMMIT_TAG does not match manifest version $MANIFEST_VERSION"; exit 1
         fi
-      - npm install -g web-ext
-      - web-ext sign --channel=unlisted --api-key="$AMO_JWT_ISSUER" --api-secret="$AMO_JWT_SECRET" --source-dir . --artifacts-dir signed
+      # ci/amo-sign.mjs, not `web-ext sign`: a slow approval or a rerun picks up
+      # the version AMO already has instead of failing on a duplicate upload
+      - node ci/amo-sign.mjs "web-ext-artifacts/flaming-vulpine-whisperer-$CI_COMMIT_TAG.xpi" signed
       - ls -la signed/
 
   - name: release
@@ -62,14 +63,22 @@ steps:
       - XPI=$(ls signed/*.xpi)
       - echo "Uploading $XPI to Gitea release $CI_COMMIT_TAG"
       - |
-        RELEASE_ID=$(curl -s -X POST \
-          -H "Authorization: token $GITEA_TOKEN" \
-          -H "Content-Type: application/json" \
-          -d "{\"tag_name\":\"$CI_COMMIT_TAG\",\"name\":\"$CI_COMMIT_TAG\",\"body\":\"Flaming Vulpine Whisperer $CI_COMMIT_TAG\"}" \
-          "https://git.dev.xram.net/api/v1/repos/${CI_REPO}/releases" | jq -r '.id')
+        # Safe to rerun: reuse the tag's release if it exists, skip an asset that's already there
+        API="https://git.dev.xram.net/api/v1/repos/${CI_REPO}"
+        AUTH="Authorization: token $GITEA_TOKEN"
+        RELEASE_ID=$(curl -sf -H "$AUTH" "$API/releases/tags/$CI_COMMIT_TAG" | jq -r '.id // empty')
+        if [ -z "$RELEASE_ID" ]; then
+          RELEASE_ID=$(curl -sf -X POST -H "$AUTH" -H "Content-Type: application/json" \
+            -d "{\"tag_name\":\"$CI_COMMIT_TAG\",\"name\":\"$CI_COMMIT_TAG\",\"body\":\"Flaming Vulpine Whisperer $CI_COMMIT_TAG\"}" \
+            "$API/releases" | jq -r '.id // empty')
+        fi
+        [ -n "$RELEASE_ID" ] || { echo "Could not find or create the Gitea release"; exit 1; }
         echo "Release ID: $RELEASE_ID"
-        curl -s -X POST \
-          -H "Authorization: token $GITEA_TOKEN" \
-          -F "attachment=@$XPI" \
-          "https://git.dev.xram.net/api/v1/repos/${CI_REPO}/releases/$RELEASE_ID/assets?name=$(basename $XPI)"
-        echo "Release published."
+        NAME=$(basename "$XPI")
+        if curl -sf -H "$AUTH" "$API/releases/$RELEASE_ID/assets" | jq -e --arg n "$NAME" 'any(.[]; .name == $n)' >/dev/null; then
+          echo "$NAME is already attached"
+        else
+          curl -sf -X POST -H "$AUTH" -F "attachment=@$XPI" "$API/releases/$RELEASE_ID/assets?name=$NAME" >/dev/null \
+            || { echo "Upload of $NAME failed"; exit 1; }
+          echo "Attached $NAME"
+        fi

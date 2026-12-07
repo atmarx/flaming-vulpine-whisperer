@@ -120,6 +120,8 @@ Anything that implements `POST /v1/audio/transcriptions` (and ideally `GET /v1/m
 
 Bump `version` in `manifest.json`, commit, and push a matching tag (`v1.2.0`).  Woodpecker lints, builds, submits to AMO's unlisted channel for signing, and attaches the signed `.xpi` to the release.  The pipeline refuses a tag that doesn't match the manifest version.
 
+Signing is [`ci/amo-sign.mjs`](ci/amo-sign.mjs) rather than `web-ext sign`, so a rerun is always safe.  If Mozilla is slow to approve, the run fails after 40 minutes, saying so.  Restart it later and it finds the version AMO already has, waits for approval, and downloads it, where `web-ext` would hit "version already exists" forever.  The release step reuses an existing release and skips an asset that's already attached.
+
 ## Art
 
 The fox art is AI-generated: MOSS-Image SFT, seed `1103729756`, `er_sde` sampler, `simple` scheduler, CFG 2.5, 25 steps.  Generated on a blue background, which was then removed and the edges despilled.  Prompted and selected by Andrew Marx.  The toolbar icon is a crop of the same photo, except at 16 and 32 pixels, where a photo turns to mush: there it's the kit mid-bark, drawn by Claude one pixel at a time ([`docs/icon-16.txt`](docs/icon-16.txt)).  The model weights are [Apache-2.0](https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT/blob/main/LICENSE), with no restrictions on outputs.
