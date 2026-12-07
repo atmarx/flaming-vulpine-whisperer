@@ -78,12 +78,13 @@ What happens to audio on your server is up to that server and whoever runs it. I
 
 ## Notes to reviewer
 
-The extension needs an OpenAI-compatible speech-to-text endpoint, which the user supplies.  To test without one, run speaches locally:
+The extension needs an OpenAI-compatible speech-to-text endpoint, which the user supplies.  To test without one, run speaches locally and give it a small Whisper model (about 150 MB, CPU is fine):
 
     docker run --rm -p 8000:8000 ghcr.io/speaches-ai/speaches:latest-cpu
+    curl -X POST http://localhost:8000/v1/models/Systran/faster-whisper-base
 
-Then set the endpoint to http://localhost:8000 (plain http is allowed for localhost only), click "Fetch models", choose a model, focus any text field, hold Alt+R, speak, and release.
+Then open the extension's settings, set the endpoint to http://localhost:8000 (plain http is allowed for localhost only), click "Fetch models", and choose Systran/faster-whisper-base.  Focus any text field, hold Alt+R, speak, and release.  Firefox asks for microphone access the first time on each site.  On CPU, expect the text a second or two behind your voice.
 
 Source is shipped as-is: no bundler, no minification, no third-party libraries.
 
-TODO before the listed submission: run this recipe end to end. Newer speaches builds may need the model pulled first (`POST /v1/models/<id>`), and the reviewer note has to work as written.
+(Recipe checked 2026-12-07 against speaches latest-cpu: a fresh container lists no models until one is pulled, so the curl line is required.)
