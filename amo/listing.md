@@ -41,6 +41,15 @@ SETTINGS
 
 Open source (Apache-2.0). The fox art is CC0.
 
+## Screenshots
+
+`amo/screenshots/`, 1280×800, made with `cd test && node screenshots.mjs`: the real `content.js` and `options.html` in headless Firefox, with a test-tone mic and scripted transcripts.  Rerun it when the UI changes.  Captions, in order:
+
+1. Hold Alt+R and talk.  Your words show up as you say them.
+2. Let go, fix anything it misheard, and press Enter to insert it where your cursor was.
+3. No text box?  The editor opens in the corner, and Enter copies the text instead.
+4. Settings: your own speech-to-text server, a model for the final text and a faster one for live text, and a vocabulary list.
+
 ## Categories
 
 - Other (Firefox has no dictation category; "Language Support" is about dictionaries and translation, not speech)
