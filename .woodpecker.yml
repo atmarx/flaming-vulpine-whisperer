@@ -39,6 +39,9 @@ steps:
         from_secret: amo_jwt_issuer
       AMO_JWT_SECRET:
         from_secret: amo_jwt_secret
+      # Public listing from 1.2.5 on.  Versions 1.2.4 and older are unlisted, and
+      # AMO never reuses a version number across channels
+      AMO_CHANNEL: listed
     commands:
       - |
         MANIFEST_VERSION=$(node -p "require('./manifest.json').version")
