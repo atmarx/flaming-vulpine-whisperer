@@ -39,7 +39,7 @@ steps:
         from_secret: amo_jwt_issuer
       AMO_JWT_SECRET:
         from_secret: amo_jwt_secret
-      # Public listing from 1.2.6 on.  Versions 1.2.5 and older are unlisted, and
+      # Public listing from 1.2.7 on.  Versions 1.2.6 and older are unlisted, and
       # AMO never reuses a version number across channels
       AMO_CHANNEL: listed
     commands:
