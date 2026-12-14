@@ -52,7 +52,7 @@ Open source (Apache-2.0). The fox art is CC0.
 
 ## Categories
 
-- Other (Firefox has no dictation category; "Language Support" is about dictionaries and translation, not speech)
+- Social & Communication: where dictation lands (messages, comments, chat, email).  Not Privacy & Security (it respects privacy but isn't a privacy tool) and not Language Support (dictionaries and translation)
 
 ## Tags
 
@@ -94,6 +94,12 @@ The extension needs an OpenAI-compatible speech-to-text endpoint, which the user
 
 Then open the extension's settings, set the endpoint to http://localhost:8000 (plain http is allowed for localhost only), click "Fetch models", and choose Systran/faster-whisper-base.  Focus any text field, hold Alt+R, speak, and release.  Firefox asks for microphone access the first time on each site.  On CPU, expect the text a second or two behind your voice.
 
-Source is shipped as-is: no bundler, no minification, no third-party libraries.
+Why the permissions:
+- <all_urls> content script: listens for Alt+R on any page, remembers the focused field and caret, and inserts the transcript there.  It reads no page content beyond the target field, and nothing from the page is sent anywhere.
+- <all_urls> host access from the background script: the speech-to-text endpoint is user-configured, so it can't be named in advance.  Audio goes only to that endpoint, only while recording.
+- data_collection_permissions declares personallyIdentifyingInfo because voice recordings leave the browser (to the user's own server).
+- Microphone access is Firefox's normal per-site prompt, since recording happens in the page.
+
+No remote code, no analytics, no developer servers.  Source is shipped as-is: no bundler, no minification, no third-party libraries.  Firefox for Android is marked compatible by the manifest; there, recording starts and stops from the toolbar button in the Extensions menu (there's no Alt key).
 
 (Recipe checked 2026-12-07 against speaches latest-cpu: a fresh container lists no models until one is pulled, so the curl line is required.)
