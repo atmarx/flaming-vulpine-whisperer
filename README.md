@@ -118,7 +118,7 @@ Anything that implements `POST /v1/audio/transcriptions` (and ideally `GET /v1/m
 
 ### Releasing
 
-Bump `version` in `manifest.json`, commit, and push a matching tag (`v1.2.0`).  Woodpecker lints, builds, submits it to addons.mozilla.org for review and signing, and attaches the signed `.xpi` to the release.  From 1.2.5 on that's the public listing; 1.2.4 and earlier went through the unlisted channel, signed for self-hosting only.  The pipeline refuses a tag that doesn't match the manifest version.
+Bump `version` in `manifest.json`, commit, and push a matching tag (`v1.2.0`).  Woodpecker lints, builds, submits it to addons.mozilla.org for review and signing, and attaches the signed `.xpi` to the release.  From 1.2.6 on that's the public listing; 1.2.5 and earlier went through the unlisted channel, signed for self-hosting only.  The pipeline refuses a tag that doesn't match the manifest version.
 
 Signing is [`ci/amo-sign.mjs`](ci/amo-sign.mjs) rather than `web-ext sign`, so a rerun is always safe.  If Mozilla is slow to approve, the run fails after 40 minutes, saying so.  Restart it later and it finds the version AMO already has, waits for approval, and downloads it, where `web-ext` would hit "version already exists" forever.  The release step reuses an existing release and skips an asset that's already attached.
 
