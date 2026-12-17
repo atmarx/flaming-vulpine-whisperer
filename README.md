@@ -8,7 +8,7 @@ Hold **Alt+R** and talk.  A small editor opens beside the box and your words sho
 
 No account.  No analytics.  No developer servers.
 
-**Homepage:** [xram.net/projects/flaming-vulpine-whisperer](https://xram.net/projects/flaming-vulpine-whisperer) · **Download:** [signed releases](https://git.dev.xram.net/atmarx/flaming-vulpine-whisperer/releases) · **Coffee:** [buymeacoffee.com/atmarx](https://buymeacoffee.com/atmarx)
+**Install:** [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/flaming-vulpine-whisperer/) · **Homepage:** [xram.net/projects/flaming-vulpine-whisperer](https://xram.net/projects/flaming-vulpine-whisperer) · **Signed .xpi:** [releases](https://git.dev.xram.net/atmarx/flaming-vulpine-whisperer/releases) · **Coffee:** [buymeacoffee.com/atmarx](https://buymeacoffee.com/atmarx)
 
 ## Features
 
@@ -24,9 +24,9 @@ No account.  No analytics.  No developer servers.
 
 ## Install
 
-Grab the latest `.xpi` from [releases](https://git.dev.xram.net/atmarx/flaming-vulpine-whisperer/releases) and open it in Firefox (or `about:addons` → gear → *Install Add-on From File*).  Releases are signed by Mozilla, so the add-on survives restarts and updates in release Firefox.  Needs Firefox 140 or newer.
+**[Get it on addons.mozilla.org](https://addons.mozilla.org/firefox/addon/flaming-vulpine-whisperer/)**, and Firefox keeps it up to date.  Needs Firefox 140 or newer.
 
-Not on addons.mozilla.org yet.  That's coming once it's had more daily use.
+Rather install from a file?  Every release's Mozilla-signed `.xpi` is on the [releases page](https://git.dev.xram.net/atmarx/flaming-vulpine-whisperer/releases): open it in Firefox, or `about:addons` → gear → *Install Add-on From File*.  A file install doesn't update itself.
 
 ## Permissions, line by line
 
